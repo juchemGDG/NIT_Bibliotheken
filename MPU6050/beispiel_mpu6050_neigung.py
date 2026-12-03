@@ -1,7 +1,7 @@
 """
 Beispiel fuer NIT Bibliothek: MPU6050
 Zeigt: Lagewinkelberechnung - Pitch, Roll und Gesamtneigung aus dem Beschleunigungssensor
-Hardware: MPU6050 (GY-521) am I2C-Bus (Adresse 0x68)
+Hardware: MPU6050 (GY-521) oder MPU6500 (GY-6500) am I2C-Bus (Adresse 0x68)
 
 Hinweis: Die Winkelberechnung aus dem Beschleunigungssensor ist nur im Stillstand
 exakt. Bei Bewegung oder Erschuetterungen treten kurzzeitige Verzerrungen auf.

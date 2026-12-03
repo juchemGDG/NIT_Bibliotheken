@@ -1,7 +1,7 @@
 """
 Beispiel fuer NIT Bibliothek: MPU6050
 Zeigt: Gyroskop-Kalibrierung und Drehgeschwindigkeitsmessung
-Hardware: MPU6050 (GY-521) am I2C-Bus (Adresse 0x68)
+Hardware: MPU6050 (GY-521) oder MPU6500 (GY-6500) am I2C-Bus (Adresse 0x68)
 
 Das Gyroskop hat einen Null-Offset: Im Stillstand gibt es einen kleinen
 Wert ungleich Null aus. Die Kalibrierung bestimmt diesen Offset und

@@ -36,7 +36,7 @@ Konventionen fuer neue Bibliotheken sind in [`.github/copilot-instructions.md`](
 | STEPPER | `STEPPER/nitbw_stepper.py` | `STEPPER/beispiel_stepper_uln.py`, `STEPPER/beispiel_stepper_dir.py` | 1.2.0 |
 | GY61 | `GY61/nitbw_gy61.py` | `GY61/beispiel_gy61.py`, `GY61/beispiel_gy61_kalibrierung.py` | 1.0.0 |
 | KY023 | `KY023/nitbw_ky023.py` | `KY023/beispiel_ky023.py`, `KY023/beispiel_ky023_richtung.py`, `KY023/beispiel_ky023_kalibrierung.py` | 1.0.0 |
-| MPU6050 | `MPU6050/nitbw_mpu6050.py` | `MPU6050/beispiel_mpu6050.py`, `MPU6050/beispiel_mpu6050_neigung.py` | 1.0.0 |
+| MPU6050 / MPU6500 | `MPU6050/nitbw_mpu6050.py` | `MPU6050/beispiel_mpu6050.py`, `MPU6050/beispiel_mpu6050_neigung.py`, `MPU6050/beispiel_mpu6050_chiperkennung.py` | 1.1.0 |
 | HX711AD | `HX711AD/nitbw_hx711ad.py` | `HX711AD/beispiel_hx711ad.py`, `HX711AD/beispiel_hx711ad_kalibrierung.py` | 1.0.0 |
 | ACS758 | `ACS758/nitbw_acs758.py` | `ACS758/beispiel_acs758.py`, `ACS758/beispiel_acs758_kalibrierung.py` | 1.0.0 |
 | BH1750 | `BH1750/nitbw_bh1750.py` | `BH1750/beispiel_bh1750.py`, `BH1750/beispiel_bh1750_daemmerung.py` | 1.1.0 |
@@ -119,7 +119,7 @@ print(model.predict_forest([52, 70, 151, 214, 210, 140]))
 ```
 
 ```python
-# Beispiel MPU6050
+# Beispiel MPU6050 / MPU6500 (Chip wird automatisch erkannt)
 from machine import I2C, Pin
 from nitbw_mpu6050 import MPU6050
 i2c = I2C(0, scl=Pin(22), sda=Pin(21), freq=400000)

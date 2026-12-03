@@ -1,7 +1,7 @@
 """
 Beispiel fuer NIT Bibliothek: MPU6050
 Zeigt: Grundlegendes Auslesen von Beschleunigung, Winkelgeschwindigkeit und Temperatur
-Hardware: MPU6050 (GY-521) am I2C-Bus (Adresse 0x68)
+Hardware: MPU6050 (GY-521) oder MPU6500 (GY-6500) am I2C-Bus (Adresse 0x68)
 """
 
 from machine import I2C, Pin
@@ -15,8 +15,9 @@ from time import sleep_ms
 # ESP32 Standard: SCL=22, SDA=21
 i2c = I2C(0, scl=Pin(22), sda=Pin(21), freq=400000)
 
-# Sensor initialisieren
+# Sensor initialisieren (erkennt MPU6050 oder MPU6500 automatisch)
 sensor = MPU6050(i2c)
+print(f"Verwendeter Chip: {sensor.chip_name}")
 
 # --- Hauptprogramm ---
 
