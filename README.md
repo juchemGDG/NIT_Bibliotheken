@@ -18,6 +18,7 @@ Konventionen fuer neue Bibliotheken sind in [`.github/copilot-instructions.md`](
 | MLEARN | `MLEARN/nitbw_mlearn.py` | `MLEARN/beispiel_mlearn.py` | 2.3.0 |
 | MLEARN_IPAD | `MLEARN_IPAD/nitbw_mlearn_ipad.py` | `MLEARN_IPAD/beispiel_mlearn_ipad.py`, `MLEARN_IPAD/beispiel_mlearn_ipad_sammeln.py`, `MLEARN_IPAD/beispiel_mlearn_ipad_erkennung.py`, `MLEARN_IPAD/beispiel_mlearn_ipad_gesten.py` | 1.0.0 |
 | MLEARN-Vibration | `MLEARN/nitbw_vibration.py` | `MLEARN/beispiel_vibration_adxl345.py` | 1.0.0 |
+| MLEARN_IPAD-Datensammler | `MLEARN_IPAD/nitbw_datensammler.py` | `MLEARN_IPAD/beispiel_mlearn_ipad_sammeln.py` | 1.0.0 |
 | MLEARN-Datensammler | `MLEARN/nitbw_datensammler.py` | `MLEARN/beispiel_mlearn_phase1_as7262.py`, `MLEARN/beispiel_mlearn_phase1_tcs3200.py` | 1.0.0 |
 | AS7262 | `AS7262/nitbw_as7262.py` | `AS7262/beispiel_as7262.py`, `AS7262/beispiel_as7262_kalibriert.py` | 2.0.0 |
 | RTC | `RTC/nitbw_rtc.py` | `RTC/beispiel_rtc.py`, `RTC/beispiel_rtc_komplett.py` | 1.2.0 |

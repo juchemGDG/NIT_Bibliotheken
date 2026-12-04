@@ -6,6 +6,9 @@ die vom iPad per Bluetooth programmiert werden. Dort lassen sich Programme ueber
 32 kB nicht verarbeiten. Die Methoden heissen wie im Original, meist muss nur die
 Import-Zeile geaendert werden.
 
+Das Zusatzmodul `nitbw_datensammler.py` nimmt Messdaten per Taster auf und speichert
+sie als CSV-Datei. Es ist dieselbe Datei wie im Ordner `MLEARN`.
+
 | | `nitbw_mlearn` | `nitbw_mlearn_ipad` |
 |---|---|---|
 | Dateigroesse | ca. 54 kB | ca. 13 kB |
@@ -23,6 +26,7 @@ Algorithmen:
 - Neuronales Netz mit einer versteckten Schicht
 
 Daten und Bewertung:
+- Messdaten per Taster sammeln (`nitbw_datensammler.py`)
 - CSV-Import oder direkte Eingabe vom Sensor
 - Aufteilung in Trainings- und Testdaten
 - Accuracy und Konfusionsmatrix
@@ -52,10 +56,12 @@ Die Bibliothek selbst braucht keine Hardware. Fuer die Sensorbeispiele:
 1. `nitbw_mlearn_ipad.py` auf den ESP32 kopieren.
 2. Fuer das Grundbeispiel zusaetzlich `farben_ipad.csv` kopieren.
 3. Fuer die Farbbeispiele mit Sensor zusaetzlich `AS7262/nitbw_as7262.py` kopieren.
-4. Fuer das Gestenbeispiel zusaetzlich `GY61/nitbw_gy61.py` kopieren.
+4. Zum Sammeln eigener Daten zusaetzlich `nitbw_datensammler.py` kopieren.
+5. Fuer das Gestenbeispiel zusaetzlich `GY61/nitbw_gy61.py` kopieren.
 
 ```python
 from nitbw_mlearn_ipad import MLearn
+from nitbw_datensammler import DatenSammler  # optional
 ```
 
 ## Schnellstart
@@ -96,6 +102,21 @@ print(model.predict_knn([608, 385, 824, 728, 883, 358]))  # 1.0 = Weiss
 | `konfusionsmatrix(test_data, predict_fn)` | Verwechslungen als Tabelle ausgeben |
 | `save_model(filename, model_type='tree')` | `'tree'`, `'forest'`, `'knn'` oder `'netz'` speichern |
 | `load_model(filename)` | Modell laden, gibt den Typ zurueck |
+
+### Datensammler: `DatenSammler(taster_pin, csv_datei='daten.csv', spaltennamen=None, separator=',')`
+
+| Parameter | Standard | Beschreibung |
+|---|---|---|
+| `taster_pin` | - | GPIO-Nummer des Tasters (Taster gegen GND) |
+| `csv_datei` | `'daten.csv'` | Name der CSV-Datei |
+| `spaltennamen` | `None` | Kopfzeile der CSV-Datei, fuer `load_csv` immer angeben |
+| `separator` | `','` | Trennzeichen |
+
+| Methode | Beschreibung |
+|---|---|
+| `sammle(mess_funktion, labels, messungen_pro_label=10)` | Alle Labels nacheinander per Taster aufnehmen |
+| `sammle_einzeln(mess_funktion, label)` | Sofort einmal messen und speichern, ohne Taster |
+| `get_daten()` | Gesammelte Daten als Liste abrufen |
 
 ## Beispiele
 
@@ -147,6 +168,8 @@ print(model.predict_forest([79, 14, 104, 78, 374, 229]))
   Erstes importieren. Danach weniger Messungen, kleinere `max_depth` oder weniger
   Baeume verwenden.
 - **Sammeln, Trainieren und Erkennen** als getrennte Programme ausfuehren.
+- **Daten weg:** Mit `spaltennamen` wird die CSV-Datei bei jedem Start neu angelegt.
+  Fruehere Messungen vorher unter anderem Namen sichern.
 - **Falsche Vorhersagen:** `target` pruefen und mehr Messungen aufnehmen.
 - **Warnung beim Netz:** kleinere Lernrate versuchen, z. B. `train_netz(lr=0.005)`.
 
