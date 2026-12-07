@@ -264,8 +264,8 @@ Root-`README.md`. Verwende exakt dieses Spaltenformat:
 | TCS3200 | Stephan Juchem / nitbw |
 | DS18B20 | Stephan Juchem / nitbw |
 | KY023 | Stephan Juchem / nitbw |
-| NITON | Stephan Juchem / nitbw |
-| TOENE | Stephan Juchem / nitbw |
+| NITON | Volker Rust / nitbw |
+| TOENE | Stephan Juchem, Volker Rust / nitbw |
 
 Neue Bibliotheken: Autor ist die Person, die die Bibliothek erstellt.
 
