@@ -14,7 +14,7 @@ speaker = TOENE(Pin(15), geschwindigkeit=60)
 
 # --- Hauptprogramm ---
 speaker.ton(("A4", 1 / 4))
-speaker.ton(("B4", 1 / 2))
+speaker.ton(("H4", 1 / 2))    # deutsche Notation: H (englisch: B)
 speaker.ton(("C5", 1 / 8))
 
 kurzes_lied = [

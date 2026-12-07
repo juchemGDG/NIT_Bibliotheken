@@ -2,21 +2,23 @@
 
 ## Beschreibung
 
-Diese Bibliothek spielt Melodien anhand von Notenlisten mit englischer Notennotation.
+Diese Bibliothek spielt Melodien anhand von Notenlisten mit deutscher Notennotation.
 Jeder Eintrag hat das Format `(notenname, daueranteil)` und kann direkt abgespielt werden.
-TOENE eignet sich fuer bekannte Songs, da Noten wie `C4` oder `F#4` leicht lesbar sind.
+TOENE eignet sich fuer bekannte Songs, da Noten wie `C4`, `F#4` oder `H4` leicht lesbar sind.
+Fuer Notenlisten aus englischen Quellen laesst sich auf englische Notation umschalten.
 Die Geschwindigkeit wird in BPM eingestellt und kann jederzeit angepasst werden.
 
 ## Features
 
-- Notenwiedergabe mit String-Notation (`C4`, `G#4`, `P`)
-- Vollstaendige Frequenz-Tabelle von C1 bis B7
+- Notenwiedergabe mit String-Notation (`C4`, `G#4`, `H4`, `P`)
+- Deutsche Notation als Standard (`H`, `B` = `A#`), englische Notation umschaltbar
+- Vollstaendige Frequenz-Tabelle von C1 bis H7
 - Pausen mit `P` als Notenname
 - Liedwiedergabe aus Listen (`spiele_lied`)
 - Tempo-Steuerung per BPM (`set_geschwindigkeit`)
 - Stop-Funktion zum sofortigen Stummschalten (`stop`)
 - Kompatibilitaetsmethoden (`tone`, `noTone`)
-- Kompatibilitaetsklasse `Music` fuer bestehende Altprojekte
+- Kompatibilitaetsklasse `Music` fuer bestehende Altprojekte (alte Notenlisten mit `B` = 494 Hz: `notation="englisch"`)
 - Funktioniert mit passivem Lautsprecher am PWM-Pin
 
 ## Hardware
@@ -30,6 +32,16 @@ Technische Hinweise:
 - Note `P` steht fuer Pause.
 - Dauerwerte sind Notenanteile, z. B. `1/4` fuer Viertelnote.
 - Eine kurze Trennpause zwischen zwei Toenen ist bereits eingebaut.
+
+Deutsche und englische Notennamen unterscheiden sich nur bei H und B:
+
+| Ton | Frequenz (4. Oktave) | `notation="deutsch"` (Standard) | `notation="englisch"` |
+|---|---|---|---|
+| H / englisch B | 494 Hz | `H4` | `B4` |
+| B / englisch Bb (= A#) | 466 Hz | `B4` oder `A#4` | `A#4` |
+
+Achtung: In der deutschen Notation ist `B4` der tiefere Ton (466 Hz).
+Notenlisten aus englischen Quellen deshalb mit `notation="englisch"` abspielen.
 
 ## Anschluss
 
@@ -73,13 +85,18 @@ speaker.stop()
 ### Konstruktor
 
 ```python
-TOENE(pin, geschwindigkeit=60)
+TOENE(pin, geschwindigkeit=60, notation="deutsch")
 ```
 
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
 | `pin` | Pin | - | PWM-Pinobjekt, z. B. `Pin(15)` |
 | `geschwindigkeit` | int | 60 | Tempo in BPM |
+| `notation` | str | `"deutsch"` | `"deutsch"` (`H4` = 494 Hz, `B4` = 466 Hz) oder `"englisch"` (`B4` = 494 Hz) |
+
+Ohne Angabe von `notation` gilt immer die deutsche Notation, auch bei der
+Kompatibilitaetsklasse `Music`. Alte Notenlisten mit `B` fuer den Ton H mit
+`notation="englisch"` abspielen.
 
 ### Methodenuebersicht
 
@@ -115,7 +132,17 @@ lied = [("C4", 1 / 4), ("P", 1 / 4), ("C4", 1 / 4)]
 speaker.spiele_lied(lied)
 ```
 
-Beispiel 3 - Altcode mit Music-Klasse:
+Beispiel 3 - Notenliste aus einer englischen Quelle:
+
+```python
+from machine import Pin
+from nitbw_toene import TOENE
+
+speaker = TOENE(Pin(15), geschwindigkeit=80, notation="englisch")
+speaker.spiele_lied([("G4", 1 / 4), ("A4", 1 / 4), ("B4", 1 / 2)])  # B4 = 494 Hz
+```
+
+Beispiel 4 - Altcode mit Music-Klasse:
 
 ```python
 from machine import Pin
