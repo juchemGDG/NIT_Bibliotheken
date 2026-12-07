@@ -2,7 +2,7 @@
 NIT Bibliothek: Servo - Ansteuerung von Standard- und Continuous-Servos
 Fuer ESP32 mit MicroPython
 
-Version:    1.1.0
+Version:    1.1.1
 Autor:      Volker Rust / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-03

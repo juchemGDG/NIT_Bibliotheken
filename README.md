@@ -12,7 +12,7 @@ Konventionen fuer neue Bibliotheken sind in [`.github/copilot-instructions.md`](
 |---|---|---|---|
 | LCD | `LCD/nitbw_lcd.py` | `LCD/beispiel_lcd.py`, `LCD/beispiel_lcd_funktionen.py` | 1.2.0 |
 | OLED | `OLED/nitbw_oled.py` | `OLED/beispiel_oled_schnellstart.py`, `OLED/beispiel_oled.py` | 1.5.0 |
-| BME280 | `BME280/nitbw_bme280.py` | `BME280/beispiel_bme280.py` | 1.1.0 |
+| BME280 | `BME280/nitbw_bme280.py` | `BME280/beispiel_bme280.py` | 1.1.1 |
 | DS18B20 | `DS18B20/nitbw_ds18b20.py` | `DS18B20/beispiel_ds18b20.py`, `DS18B20/beispiel_ds18b20_mehrere.py` | 1.0.0 |
 | COMPASS | `COMPASS/nitbw_compass.py` | `COMPASS/beispiel_compass.py`, `COMPASS/beispiel_compass_rotation.py` | 1.3.0 |
 | MLEARN | `MLEARN/nitbw_mlearn.py` | `MLEARN/beispiel_mlearn.py` | 2.3.0 |
@@ -22,7 +22,7 @@ Konventionen fuer neue Bibliotheken sind in [`.github/copilot-instructions.md`](
 | MLEARN-Datensammler | `MLEARN/nitbw_datensammler.py` | `MLEARN/beispiel_mlearn_phase1_as7262.py`, `MLEARN/beispiel_mlearn_phase1_tcs3200.py` | 1.0.0 |
 | AS7262 | `AS7262/nitbw_as7262.py` | `AS7262/beispiel_as7262.py`, `AS7262/beispiel_as7262_kalibriert.py` | 2.0.0 |
 | RTC | `RTC/nitbw_rtc.py` | `RTC/beispiel_rtc.py`, `RTC/beispiel_rtc_komplett.py` | 1.2.0 |
-| Servo | `Servo/nitbw_servo.py` | `Servo/beispiel_servo.py`, `Servo/beispiel_servo_continuous.py` | 1.1.0 |
+| Servo | `Servo/nitbw_servo.py` | `Servo/beispiel_servo.py`, `Servo/beispiel_servo_continuous.py` | 1.1.1 |
 | Ultraschall | `ULTRASCHALL/nitbw_ultraschall.py` | `ULTRASCHALL/beispiel_ultraschall.py`, `ULTRASCHALL/beispiel_ultraschall_einparkhilfe.py` | 1.0.0 |
 | TOF | `TOF/nitbw_tof.py` | `TOF/beispiel_tof.py`, `TOF/beispiel_tof_modi.py`, `TOF/beispiel_tof_kalibrierung.py` | 1.2.0 |
 | TCS3200 | `TCS3200/nitbw_tcs3200.py` | `TCS3200/beispiel_tcs3200.py`, `TCS3200/beispiel_tcs3200_rgb.py` | 1.0.0 |
@@ -38,14 +38,15 @@ Konventionen fuer neue Bibliotheken sind in [`.github/copilot-instructions.md`](
 | STEPPER | `STEPPER/nitbw_stepper.py` | `STEPPER/beispiel_stepper_uln.py`, `STEPPER/beispiel_stepper_dir.py` | 1.2.0 |
 | GY61 | `GY61/nitbw_gy61.py` | `GY61/beispiel_gy61.py`, `GY61/beispiel_gy61_kalibrierung.py` | 1.0.0 |
 | KY023 | `KY023/nitbw_ky023.py` | `KY023/beispiel_ky023.py`, `KY023/beispiel_ky023_richtung.py`, `KY023/beispiel_ky023_kalibrierung.py` | 1.0.0 |
-| MPU6050 / MPU6500 | `MPU6050/nitbw_mpu6050.py` | `MPU6050/beispiel_mpu6050.py`, `MPU6050/beispiel_mpu6050_neigung.py`, `MPU6050/beispiel_mpu6050_chiperkennung.py` | 1.1.0 |
-| HX711AD | `HX711AD/nitbw_hx711ad.py` | `HX711AD/beispiel_hx711ad.py`, `HX711AD/beispiel_hx711ad_kalibrierung.py` | 1.0.0 |
+| MPU6050 / MPU6500 | `MPU6050/nitbw_mpu6050.py` | `MPU6050/beispiel_mpu6050.py`, `MPU6050/beispiel_mpu6050_neigung.py`, `MPU6050/beispiel_mpu6050_chiperkennung.py` | 1.1.1 |
+| HX711AD | `HX711AD/nitbw_hx711ad.py` | `HX711AD/beispiel_hx711ad.py`, `HX711AD/beispiel_hx711ad_kalibrierung.py` | 1.0.1 |
 | ACS758 | `ACS758/nitbw_acs758.py` | `ACS758/beispiel_acs758.py`, `ACS758/beispiel_acs758_kalibrierung.py` | 1.0.0 |
 | BH1750 | `BH1750/nitbw_bh1750.py` | `BH1750/beispiel_bh1750.py`, `BH1750/beispiel_bh1750_daemmerung.py` | 1.1.0 |
 | BMP280 | `BMP280/nitbw_bmp280.py` | `BMP280/beispiel_bmp280.py`, `BMP280/beispiel_bmp280_hoehenmesser.py` | 1.0.0 |
 | PID | `PID/nitbw_pid.py` | `PID/beispiel_pid.py`, `PID/beispiel_pid_vergleich.py`, `PID/beispiel_pid_zweipunkt.py`, `PID/beispiel_pid_temperatur.py`, `PID/beispiel_pid_reglerlab.py` | 1.0.0 |
 | Motor | `MOTOR/nitbw_motor.py` | `MOTOR/beispiel_motor.py`, `MOTOR/beispiel_motor_fahrwerk.py`, `MOTOR/beispiel_motor_taster.py` | 1.0.0 |
 | SDKarte | `SDKARTE/nitbw_sdkarte.py` | `SDKARTE/beispiel_sdkarte.py`, `SDKARTE/beispiel_sdkarte_datenlogger.py` | 1.0.0 |
+| SCD30 | `SCD30/nitbw_scd30.py` | `SCD30/beispiel_scd30.py`, `SCD30/beispiel_scd30_ampel.py`, `SCD30/beispiel_scd30_erklaerung.py` | 1.0.0 |
 
 ## Schnellstart-Muster
 
@@ -155,6 +156,16 @@ sensor = BMP280(i2c)
 print(sensor.read_all())
 ```
 
+```python
+# Beispiel SCD30 (CO2-Ampel; braucht 50 kHz und langen Timeout wegen Clock-Stretching)
+from machine import SoftI2C, Pin
+from nitbw_scd30 import SCD30
+i2c = SoftI2C(scl=Pin(22), sda=Pin(21), freq=50000, timeout=200000)
+sensor = SCD30(i2c)
+co2, temperatur, feuchte = sensor.messen()
+print("{:.0f} ppm -> {}".format(co2, sensor.ampel(co2)))
+```
+
 ## Dokumentation je Bibliothek
 
 - `LCD/README.md`
@@ -189,6 +200,7 @@ print(sensor.read_all())
 - `PID/README.md`
 - `MOTOR/README.md`
 - `SDKARTE/README.md`
+- `SCD30/README.md`
 
 ## Lizenz
 

@@ -2,7 +2,7 @@
 NIT Bibliothek: MPU6050 - Beschleunigungssensor und Gyroskop (MPU6050/MPU6500)
 Fuer ESP32 mit MicroPython
 
-Version:    1.1.0
+Version:    1.1.1
 Autor:      Stephan Juchem, Peter Weber / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-06

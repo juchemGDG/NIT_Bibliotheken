@@ -2,7 +2,7 @@
 NIT Bibliothek: HX711AD - Waegedrucksensor fuer Waegezellen
 Fuer ESP32 mit MicroPython
 
-Version:    1.0.0
+Version:    1.0.1
 Autor:      Stephan Juchem / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-07
