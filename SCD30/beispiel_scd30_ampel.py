@@ -1,17 +1,19 @@
 """
-Beispiel fuer NIT Bibliothek: SCD30
+Beispiel fuer NIT Bibliothek: SCD30 / SCD4x
 Zeigt: CO2-Lueftungsampel fuer das Klassenzimmer mit Trend und Prognose
-Hardware: Sensirion SCD30 am I2C-Bus, je eine LED (gruen, gelb, rot)
+Hardware: Sensirion SCD30 oder SCD41 am I2C-Bus, je eine LED (gruen, gelb, rot)
           mit Vorwiderstand (220 Ohm) an GPIO 25, 26 und 27
 """
 
 from machine import SoftI2C, Pin
-from nitbw_scd30 import SCD30
+from nitbw_scd30 import SCD
 
 
 # --- Initialisierung ---
+CHIP = 'scd30'      # oder 'scd41' / 'scd40'
+
 i2c = SoftI2C(scl=Pin(22), sda=Pin(21), freq=50000, timeout=200000)
-sensor = SCD30(i2c)
+sensor = SCD(i2c, chip=CHIP)
 
 led_gruen = Pin(25, Pin.OUT)
 led_gelb = Pin(26, Pin.OUT)

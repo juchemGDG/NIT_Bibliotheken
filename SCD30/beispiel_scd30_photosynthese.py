@@ -1,18 +1,20 @@
 """
-Beispiel fuer NIT Bibliothek: SCD30
+Beispiel fuer NIT Bibliothek: SCD30 / SCD4x
 Zeigt: Messreihe fuer ein Experiment - Photosynthese einer Pflanze
        in einem geschlossenen Glas (CO2 sinkt im Licht, steigt im Dunkeln)
-Hardware: Sensirion SCD30 am I2C-Bus (Adresse 0x61), grosses Glas mit
-          Deckel, kleine Topfpflanze mit vielen Blaettern, Lampe
+Hardware: Sensirion SCD30 (Adresse 0x61) oder SCD41 (Adresse 0x62) am I2C-Bus,
+          grosses Glas mit Deckel, kleine Topfpflanze mit vielen Blaettern, Lampe
 """
 
 from machine import SoftI2C, Pin
-from nitbw_scd30 import SCD30
+from nitbw_scd30 import SCD
 
 
 # --- Initialisierung ---
+CHIP = 'scd30'      # oder 'scd41' / 'scd40'
+
 i2c = SoftI2C(scl=Pin(22), sda=Pin(21), freq=50000, timeout=200000)
-sensor = SCD30(i2c)
+sensor = SCD(i2c, chip=CHIP)
 
 ANZAHL = 40          # Anzahl Messpunkte
 PAUSE_S = 30         # Abstand zwischen den Messpunkten in Sekunden

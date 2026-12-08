@@ -1,17 +1,21 @@
 """
-Beispiel fuer NIT Bibliothek: SCD30
+Beispiel fuer NIT Bibliothek: SCD30 / SCD4x
 Zeigt: CO2-Kalibrierung an Frischluft und Temperaturabgleich
-Hardware: Sensirion SCD30 am I2C-Bus (Adresse 0x61),
+Hardware: Sensirion SCD30 (Adresse 0x61) oder SCD41 (Adresse 0x62) am I2C-Bus,
           optional ein genaues Referenzthermometer
 """
 
 from machine import SoftI2C, Pin
-from nitbw_scd30 import SCD30
+from nitbw_scd30 import SCD
 
 
 # --- Initialisierung ---
+CHIP = 'scd30'      # oder 'scd41' / 'scd40'
+
 i2c = SoftI2C(scl=Pin(22), sda=Pin(21), freq=50000, timeout=200000)
-sensor = SCD30(i2c, intervall_s=2)     # Sensirion empfiehlt 2 s fuer die Kalibrierung
+# Sensirion empfiehlt fuer die Kalibrierung das kuerzeste Intervall
+# (SCD30: 2 s, SCD4x: 5 s - kleinere Werte ergeben beim SCD4x automatisch 5 s)
+sensor = SCD(i2c, chip=CHIP, intervall_s=2)
 
 # CO2-Gehalt der Aussenluft (heute ca. 420-430 ppm)
 AUSSENLUFT_PPM = 420
@@ -21,7 +25,7 @@ AUSSENLUFT_PPM = 420
 REFERENZ_TEMPERATUR = None
 
 # --- Hauptprogramm ---
-print("=== SCD30 Kalibrierung ===")
+print("=== {} Kalibrierung ===".format(CHIP.upper()))
 print()
 print("Einstellungen vorher:")
 sensor.zeige_einstellungen()
@@ -40,8 +44,9 @@ if REFERENZ_TEMPERATUR is not None:
     sensor.kalibrieren_temperatur(REFERENZ_TEMPERATUR)
     print()
 
-# Selbstkalibrierung aus: Im Klassenzimmer gibt es nicht jeden Tag
-# eine Stunde Frischluft, dann wuerde die ASC falsch nachregeln.
+# Selbstkalibrierung aus: Im Klassenzimmer gibt es nicht immer genug
+# Frischluft, dann wuerde die ASC falsch nachregeln.
+# (Werkseinstellung: SCD30 aus, SCD41 an)
 sensor.set_auto_kalibrierung(False)
 
 print("Einstellungen nachher:")
