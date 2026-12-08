@@ -1,16 +1,17 @@
 """
-NIT Bibliothek: SCD30 - CO2-, Temperatur- und Feuchtemessung
+NIT Bibliothek: SCD30 / SCD4x - CO2-, Temperatur- und Feuchtemessung
 Fuer ESP32 mit MicroPython
 
-Version:    1.0.0
-Autor:      Volker Rust / nitbw
+Version:    1.1.0
+Autor:      Volker Rust, Stephan Juchem / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-12
 
-Steuert den Sensirion SCD30 (NDIR-CO2-Sensor) direkt mit den I2C-Befehlen
-aus der Sensirion Interface Description, ohne Fremdbibliotheken.
-Didaktische Funktionen machen Rohdaten, CRC-Pruefsumme und IEEE-754-Zahlen
-sichtbar und liefern CO2-Ampel, Anstieg, Prognose und Umrechnungen.
+Steuert die Sensirion-CO2-Sensoren SCD30 (NDIR) und SCD40/SCD41
+(photoakustisch) direkt mit den I2C-Befehlen aus den Sensirion-Datenblaettern,
+ohne Fremdbibliotheken. Der Sensortyp wird mit chip='scd30' oder chip='scd41'
+gewaehlt. Messen, Kalibrieren und alle Didaktikfunktionen (Rohdaten, CRC,
+Zahlenformate, CO2-Ampel, Trend, Umrechnungen) sind fuer beide Typen gleich.
 """
 
 from time import sleep_ms, ticks_ms, ticks_diff
@@ -22,32 +23,62 @@ import struct
 # Befehle laut Sensirion SCD30 Interface Description (I2C)
 # ============================================================================
 
-_CMD_START = 0x0010         # Dauermessung starten (Argument: Luftdruck in mbar)
-_CMD_STOP = 0x0104          # Dauermessung stoppen
-_CMD_INTERVALL = 0x4600     # Messintervall setzen/lesen (2-1800 s)
-_CMD_DATEN_BEREIT = 0x0202  # Liegt eine neue Messung vor? (1 = ja)
-_CMD_MESSWERTE = 0x0300     # Messwerte lesen (18 Bytes)
-_CMD_ASC = 0x5306           # Automatische Selbstkalibrierung an/aus
-_CMD_FRC = 0x5204           # Kalibrierung mit Referenzwert (400-2000 ppm)
-_CMD_TEMP_OFFSET = 0x5403   # Temperatur-Offset in 0.01 K
-_CMD_HOEHE = 0x5102         # Hoehe ueber dem Meeresspiegel in m
-_CMD_FIRMWARE = 0xD100      # Firmware-Version lesen
-_CMD_RESET = 0xD304         # Neustart des Sensors
+_SCD30_START = 0x0010         # Dauermessung starten (Argument: Luftdruck in mbar)
+_SCD30_STOP = 0x0104          # Dauermessung stoppen
+_SCD30_INTERVALL = 0x4600     # Messintervall setzen/lesen (2-1800 s)
+_SCD30_DATEN_BEREIT = 0x0202  # Liegt eine neue Messung vor? (1 = ja)
+_SCD30_MESSWERTE = 0x0300     # Messwerte lesen (18 Bytes, Gleitkommazahlen)
+_SCD30_ASC = 0x5306           # Automatische Selbstkalibrierung an/aus
+_SCD30_FRC = 0x5204           # Kalibrierung mit Referenzwert (400-2000 ppm)
+_SCD30_TEMP_OFFSET = 0x5403   # Temperatur-Offset in 0.01 K
+_SCD30_HOEHE = 0x5102         # Hoehe ueber dem Meeresspiegel in m
+_SCD30_FIRMWARE = 0xD100      # Firmware-Version lesen
+_SCD30_RESET = 0xD304         # Neustart des Sensors
+
+# ============================================================================
+# Befehle laut Sensirion SCD4x Datenblatt (SCD40 / SCD41)
+# Der SCD4x nimmt waehrend der Dauermessung nur Messwerte, "Daten bereit",
+# Luftdruck und Stopp an. Alle Einstellungen gehen nur im Leerlauf.
+# ============================================================================
+
+_SCD4X_START = 0x21B1         # Dauermessung starten (alle 5 s)
+_SCD4X_START_SPARSAM = 0x21AC # Stromsparende Dauermessung (alle 30 s)
+_SCD4X_STOP = 0x3F86          # Dauermessung stoppen (dauert 500 ms)
+_SCD4X_DATEN_BEREIT = 0xE4B8  # Untere 11 Bit ungleich 0 -> neue Messung
+_SCD4X_MESSWERTE = 0xEC05     # Messwerte lesen (9 Bytes, Ganzzahlen)
+_SCD4X_TEMP_OFFSET_SET = 0x241D   # Temperatur-Offset setzen
+_SCD4X_TEMP_OFFSET_GET = 0x2318   # Temperatur-Offset lesen
+_SCD4X_HOEHE_SET = 0x2427     # Hoehe ueber dem Meeresspiegel setzen
+_SCD4X_HOEHE_GET = 0x2322     # Hoehe ueber dem Meeresspiegel lesen
+_SCD4X_LUFTDRUCK = 0xE000     # Luftdruck in hPa (auch waehrend der Messung)
+_SCD4X_FRC = 0x362F           # Kalibrierung mit Referenzwert (dauert 400 ms)
+_SCD4X_ASC_SET = 0x2416       # Automatische Selbstkalibrierung an/aus
+_SCD4X_ASC_GET = 0x2313       # Automatische Selbstkalibrierung lesen
+_SCD4X_SPEICHERN = 0x3615     # Einstellungen ins EEPROM schreiben (800 ms)
+_SCD4X_SERIENNUMMER = 0x3682  # Seriennummer lesen (3 Worte)
+_SCD4X_SELBSTTEST = 0x3639    # Selbsttest (dauert 10 s, 0 = ok)
+_SCD4X_REINIT = 0x3646        # Einstellungen aus dem EEPROM neu laden
+_SCD4X_EINZEL = 0x219D        # Einzelmessung (nur SCD41, dauert 5 s)
+_SCD4X_EINZEL_RHT = 0x2196    # Einzelmessung nur T + RH (nur SCD41, 50 ms)
 
 _WARTEZEIT_MS = 10          # Pause nach jedem Befehl (Datenblatt: > 3 ms)
 _BOOT_MS = 2000             # Startzeit nach Einschalten/Reset (Datenblatt: < 2 s)
 _VERLAUF_MAX = 60           # Anzahl gespeicherter CO2-Werte fuer den Trend
+_CHIPS = ('scd30', 'scd40', 'scd41')
 
 
-class SCD30:
+class SCD:
     """
-    Misst CO2-Konzentration, Temperatur und Luftfeuchte mit dem Sensirion SCD30.
+    Misst CO2-Konzentration, Temperatur und Luftfeuchte mit Sensirion-CO2-Sensoren.
 
     Unterstuetzte Hardware:
-    - Sensirion SCD30 (NDIR-CO2-Sensor mit integriertem Temperatur-/Feuchtesensor)
-    - SCD30-Breakout-Module (z. B. Seeed Grove, Adafruit, SparkFun), Adresse 0x61
+    - Sensirion SCD30 (NDIR-CO2-Sensor), Adresse 0x61, chip='scd30'
+    - Sensirion SCD41 (photoakustischer CO2-Sensor), Adresse 0x62, chip='scd41'
+    - Sensirion SCD40 (wie SCD41, ohne Einzelmessung), Adresse 0x62, chip='scd40'
+    - Breakout-Module dieser Sensoren (z. B. Seeed Grove, Adafruit, SparkFun)
 
-    Schnittstelle: I2C (max. 100 kHz, empfohlen 50 kHz, mit Clock-Stretching)
+    Schnittstelle: I2C (SCD30: max. 100 kHz, empfohlen 50 kHz, mit Clock-Stretching;
+                        SCD4x: max. 400 kHz)
     """
 
     # Leitwerte des Umweltbundesamts (UBA) fuer CO2 in Innenraeumen in ppm
@@ -61,18 +92,27 @@ class SCD30:
     _MAGNUS_B = 243.12      # in Grad C
     _MAGNUS_E0 = 6.112      # Saettigungsdampfdruck bei 0 Grad C in hPa
 
-    def __init__(self, i2c, addr=0x61, intervall_s=2, autostart=True):
+    def __init__(self, i2c, chip='scd30', addr=None, intervall_s=2, autostart=True):
         """
-        Initialisiert den SCD30 und startet auf Wunsch die Dauermessung.
+        Initialisiert den Sensor und startet auf Wunsch die Dauermessung.
 
         Args:
-            i2c: I2C-Objekt (machine.I2C oder machine.SoftI2C, max. 100 kHz)
-            addr: I2C-Adresse (Standard: 0x61, fest im Sensor)
-            intervall_s: Messintervall in Sekunden, 2-1800 (Standard: 2).
-                         None laesst die im Sensor gespeicherte Einstellung.
+            i2c: I2C-Objekt (machine.I2C oder machine.SoftI2C)
+            chip: 'scd30', 'scd40' oder 'scd41' (Standard: 'scd30')
+            addr: I2C-Adresse (Standard: None = 0x61 beim SCD30, 0x62 beim SCD4x)
+            intervall_s: Messintervall in Sekunden (Standard: 2).
+                         SCD30: 2-1800 s, None laesst die gespeicherte Einstellung.
+                         SCD4x: nur 5 s oder 30 s (stromsparend), Werte unter
+                         30 und None ergeben 5 s.
             autostart: Dauermessung sofort starten (Standard: True)
         """
         self.i2c = i2c
+        self.chip = chip.lower()
+        if self.chip not in _CHIPS:
+            raise ValueError("chip muss 'scd30', 'scd40' oder 'scd41' sein")
+        self._scd30 = self.chip == 'scd30'
+        if addr is None:
+            addr = 0x61 if self._scd30 else 0x62
         self.addr = addr
         self._co2 = None
         self._temperatur = None
@@ -81,13 +121,29 @@ class SCD30:
         self._start_ms = None
         self._luftdruck = 0
 
-        # Nach dem Einschalten braucht der Sensor bis zu 2 s -> mehrfach versuchen
-        self._firmware = self._warte_auf_sensor()
-
-        # Intervall nur schreiben, wenn noetig (wird im Flash des Sensors gespeichert)
-        self._intervall_s = self._lesen_wort(_CMD_INTERVALL)
-        if intervall_s is not None and intervall_s != self._intervall_s:
-            self.set_intervall(intervall_s)
+        if self._scd30:
+            # Nach dem Einschalten braucht der Sensor bis zu 2 s -> mehrfach versuchen
+            self._kennung = self._warte_auf_sensor(_SCD30_FIRMWARE, 1)
+            # Intervall nur schreiben, wenn noetig (wird im Flash des Sensors gespeichert)
+            self._intervall_s = self._lesen_wort(_SCD30_INTERVALL)
+            if intervall_s is not None and intervall_s != self._intervall_s:
+                self.set_intervall(intervall_s)
+        else:
+            # Laeuft noch eine Messung (z. B. nach einem Neustart des ESP32),
+            # nimmt der SCD4x keine anderen Befehle an -> zuerst stoppen.
+            try:
+                self._schreiben(_SCD4X_STOP, warte_ms=500)
+            except OSError:
+                pass    # Sensor startet gerade noch, _warte_auf_sensor versucht es weiter
+            self._kennung = self._warte_auf_sensor(_SCD4X_SERIENNUMMER, 3)
+            if intervall_s is None or intervall_s < 30:
+                self._intervall_s = 5
+            elif intervall_s == 30:
+                self._intervall_s = 30
+            else:
+                raise ValueError("Der {} misst nur alle 5 s oder alle 30 s. Fuer laengere "
+                                 "Abstaende messreihe(pause_s=...) verwenden".format(
+                                     self.chip.upper()))
 
         if autostart:
             self.starten()
@@ -105,45 +161,50 @@ class SCD30:
             puffer.append(self.crc8(daten))
         self.i2c.writeto(self.addr, puffer)
 
-    def _schreiben(self, cmd, arg=None):
+    def _schreiben(self, cmd, arg=None, warte_ms=_WARTEZEIT_MS):
         """Sendet einen Befehl und wartet, bis der Sensor ihn verarbeitet hat."""
         self._befehl(cmd, arg)
-        sleep_ms(_WARTEZEIT_MS)
+        sleep_ms(warte_ms)
 
-    def _lesen_bytes(self, cmd, anzahl):
+    def _lesen_bytes(self, cmd, anzahl, arg=None, warte_ms=_WARTEZEIT_MS):
         """
         Sendet einen Lesebefehl und liest die Antwort.
 
-        Der SCD30 kennt keinen 'Repeated Start'. Deshalb wird der Befehl in
+        Die Sensoren kennen keinen 'Repeated Start'. Deshalb wird der Befehl in
         einer eigenen Transaktion gesendet und erst nach einer Pause gelesen.
         """
-        self._befehl(cmd)
-        sleep_ms(_WARTEZEIT_MS)
+        self._befehl(cmd, arg)
+        sleep_ms(warte_ms)
         return self.i2c.readfrom(self.addr, anzahl)
 
     def _pruefe_crc(self, roh):
         """Prueft jede Dreiergruppe (2 Datenbytes + 1 CRC-Byte)."""
         for i in range(0, len(roh), 3):
             if self.crc8(roh[i:i + 2]) != roh[i + 2]:
-                raise OSError("SCD30: Pruefsummenfehler (CRC) - Uebertragung gestoert")
+                raise OSError("{}: Pruefsummenfehler (CRC) - Uebertragung gestoert".format(
+                    self.chip.upper()))
 
-    def _lesen_wort(self, cmd):
-        """Liest ein 16-Bit-Wort (mit CRC-Pruefung)."""
-        roh = self._lesen_bytes(cmd, 3)
+    def _lesen_worte(self, cmd, anzahl=1, arg=None, warte_ms=_WARTEZEIT_MS):
+        """Liest mehrere 16-Bit-Worte (mit CRC-Pruefung)."""
+        roh = self._lesen_bytes(cmd, 3 * anzahl, arg, warte_ms)
         self._pruefe_crc(roh)
-        return (roh[0] << 8) | roh[1]
+        return [(roh[i] << 8) | roh[i + 1] for i in range(0, len(roh), 3)]
 
-    def _warte_auf_sensor(self):
-        """Wartet bis zu 2 s auf eine Antwort und liefert die Firmware-Version."""
+    def _lesen_wort(self, cmd, arg=None, warte_ms=_WARTEZEIT_MS):
+        """Liest ein 16-Bit-Wort (mit CRC-Pruefung)."""
+        return self._lesen_worte(cmd, 1, arg, warte_ms)[0]
+
+    def _warte_auf_sensor(self, cmd, anzahl):
+        """Wartet bis zu 2 s auf eine Antwort und liefert die gelesenen Worte."""
         start = ticks_ms()
         while True:
             try:
-                return self._lesen_wort(_CMD_FIRMWARE)
+                return self._lesen_worte(cmd, anzahl)
             except OSError:
                 if ticks_diff(ticks_ms(), start) > _BOOT_MS:
                     raise RuntimeError(
-                        "SCD30 nicht gefunden (Adresse 0x{:02X}). Verkabelung, "
-                        "Pull-ups und I2C-Takt (max. 50 kHz) pruefen.".format(self.addr))
+                        "{} nicht gefunden (Adresse 0x{:02X}). Verkabelung, Pull-ups, "
+                        "I2C-Takt und chip-Angabe pruefen.".format(self.chip.upper(), self.addr))
                 sleep_ms(200)
 
     def _warte_auf_daten(self, timeout_ms=None):
@@ -153,22 +214,42 @@ class SCD30:
         start = ticks_ms()
         while not self.daten_bereit():
             if ticks_diff(ticks_ms(), start) > timeout_ms:
-                raise OSError("SCD30: keine neue Messung - laeuft die Dauermessung? "
-                              "starten() aufrufen")
+                raise OSError("{}: keine neue Messung - laeuft die Dauermessung? "
+                              "starten() aufrufen".format(self.chip.upper()))
             sleep_ms(100)
 
-    def _auswerten(self, roh):
-        """Prueft die 18 Rohbytes, wandelt sie in Messwerte um und merkt sie sich."""
-        self._pruefe_crc(roh)
-        daten = bytearray()
-        for i in range(0, 18, 3):
-            daten.extend(roh[i:i + 2])
-        co2, temperatur, feuchte = struct.unpack('>fff', daten)
+    def _lies_messwerte(self):
+        """Liest die Rohbytes einer Messung (SCD30: 18 Bytes, SCD4x: 9 Bytes)."""
+        if self._scd30:
+            return self._lesen_bytes(_SCD30_MESSWERTE, 18)
+        return self._lesen_bytes(_SCD4X_MESSWERTE, 9)
 
-        self._co2 = round(co2, 1)
+    @staticmethod
+    def _umrechnen(roh):
+        """
+        Wandelt Rohbytes ohne CRC-Pruefung in Messwerte um.
+
+        18 Bytes (SCD30): drei 32-Bit-Gleitkommazahlen.
+        9 Bytes (SCD4x): drei 16-Bit-Ganzzahlen, Umrechnung laut Datenblatt.
+        """
+        daten = bytearray()
+        for i in range(0, len(roh), 3):
+            daten.extend(roh[i:i + 2])
+        if len(roh) == 18:
+            return struct.unpack('>fff', daten)
+        co2, roh_t, roh_rh = struct.unpack('>HHH', daten)
+        return (float(co2), -45 + 175 * roh_t / 65535, 100 * roh_rh / 65535)
+
+    def _auswerten(self, roh, mit_co2=True):
+        """Prueft die Rohbytes, wandelt sie in Messwerte um und merkt sie sich."""
+        self._pruefe_crc(roh)
+        co2, temperatur, feuchte = self._umrechnen(roh)
         self._temperatur = round(temperatur, 2)
         self._feuchte = round(feuchte, 1)
+        if not mit_co2:
+            return (None, self._temperatur, self._feuchte)
 
+        self._co2 = round(co2, 1)
         self._verlauf.append((ticks_ms(), co2))
         if len(self._verlauf) > _VERLAUF_MAX:
             self._verlauf.pop(0)
@@ -178,6 +259,58 @@ class SCD30:
         """Liest eine neue Messung, falls vorhanden (beim ersten Mal: warten)."""
         if self._co2 is None or self.daten_bereit():
             self.messen()
+
+    def _nur(self, chips, name):
+        """Meldet einen verstaendlichen Fehler, wenn der Sensor die Funktion nicht kennt."""
+        if self.chip not in chips:
+            raise NotImplementedError("{}() gibt es nur beim {}, nicht beim {}".format(
+                name, " / ".join(c.upper() for c in chips), self.chip.upper()))
+
+    def _scd4x_start(self):
+        """Startet die Dauermessung des SCD4x im eingestellten Modus."""
+        self._schreiben(_SCD4X_START_SPARSAM if self._intervall_s == 30 else _SCD4X_START)
+        self._start_ms = ticks_ms()
+
+    def _scd4x_pause(self):
+        """
+        Stoppt eine laufende Messung des SCD4x (Einstellungen gehen nur im Leerlauf).
+
+        Returns:
+            bool: True, wenn vorher gemessen wurde (fuer _scd4x_weiter)
+        """
+        lief = self._start_ms is not None
+        if lief:
+            self._schreiben(_SCD4X_STOP, warte_ms=500)
+            self._start_ms = None
+        return lief
+
+    def _scd4x_weiter(self, lief):
+        """Startet die Messung wieder, wenn sie vor _scd4x_pause lief."""
+        if lief:
+            self._scd4x_start()
+
+    def _scd4x_lesen(self, cmd):
+        """Liest eine Einstellung des SCD4x (Messung wird kurz unterbrochen)."""
+        lief = self._scd4x_pause()
+        try:
+            return self._lesen_wort(cmd)
+        finally:
+            self._scd4x_weiter(lief)
+
+    def _scd4x_setzen(self, cmd_set, cmd_get, wert):
+        """
+        Setzt eine Einstellung des SCD4x und speichert sie im EEPROM.
+
+        Geschrieben wird nur, wenn sich der Wert aendert (das EEPROM haelt
+        laut Datenblatt mindestens 2000 Schreibvorgaenge aus).
+        """
+        lief = self._scd4x_pause()
+        try:
+            if self._lesen_wort(cmd_get) != wert:
+                self._schreiben(cmd_set, wert)
+                self._schreiben(_SCD4X_SPEICHERN, warte_ms=800)
+        finally:
+            self._scd4x_weiter(lief)
 
     # ========================================================================
     # Grundmessungen
@@ -190,14 +323,17 @@ class SCD30:
         Returns:
             bool: True wenn neue Messwerte vorliegen
         """
-        return self._lesen_wort(_CMD_DATEN_BEREIT) == 1
+        if self._scd30:
+            return self._lesen_wort(_SCD30_DATEN_BEREIT) == 1
+        return (self._lesen_wort(_SCD4X_DATEN_BEREIT) & 0x07FF) != 0
 
     def messen(self, timeout_ms=None):
         """
         Wartet auf die naechste Messung und liest CO2, Temperatur und Feuchte.
 
-        Der SCD30 misst selbststaendig im eingestellten Intervall (Standard 2 s).
-        Diese Methode blockiert, bis eine neue Messung vorliegt.
+        Der Sensor misst selbststaendig im eingestellten Intervall
+        (SCD30 Standard 2 s, SCD4x 5 s). Diese Methode blockiert, bis eine
+        neue Messung vorliegt.
 
         Args:
             timeout_ms: Maximale Wartezeit in ms (Standard: Intervall + 2 s)
@@ -209,7 +345,7 @@ class SCD30:
             OSError: bei Uebertragungsfehler oder wenn keine Messung kommt
         """
         self._warte_auf_daten(timeout_ms)
-        return self._auswerten(self._lesen_bytes(_CMD_MESSWERTE, 18))
+        return self._auswerten(self._lies_messwerte())
 
     def messen_co2(self):
         """
@@ -217,7 +353,7 @@ class SCD30:
 
         Liegt eine neue Messung vor, wird sie gelesen, sonst kommt der letzte
         Wert. So koennen messen_co2(), messen_temperatur() und messen_feuchte()
-        direkt nacheinander aufgerufen werden, ohne jeweils 2 s zu warten.
+        direkt nacheinander aufgerufen werden, ohne jeweils zu warten.
 
         Returns:
             float: CO2 in ppm (parts per million)
@@ -275,30 +411,67 @@ class SCD30:
                 print("{:.1f};{:.1f};{:.2f};{:.1f}".format(zeit_s, co2, temperatur, feuchte))
         return werte
 
+    def einzelmessung(self, nur_temperatur_feuchte=False):
+        """
+        Fuehrt eine einzelne Messung aus und liefert das Ergebnis (nur SCD41).
+
+        Zwischen den Messungen ist der Sensor im Leerlauf und braucht kaum
+        Strom, ideal fuer Batteriebetrieb (z. B. eine Messung alle 5 Minuten).
+        Eine laufende Dauermessung wird dafuer gestoppt. Laut Datenblatt ist
+        die erste Einzelmessung nach dem Einschalten ungenau: verwerfen!
+
+        Args:
+            nur_temperatur_feuchte: True = nur Temperatur und Feuchte messen
+                                    (50 ms statt 5 s, CO2 ist dann None)
+
+        Returns:
+            tuple: (co2_ppm, temperatur_c, feuchte_prozent)
+        """
+        self._nur(('scd41',), 'einzelmessung')
+        self._scd4x_pause()
+        if nur_temperatur_feuchte:
+            self._schreiben(_SCD4X_EINZEL_RHT, warte_ms=50)
+        else:
+            self._schreiben(_SCD4X_EINZEL, warte_ms=5000)
+        return self._auswerten(self._lies_messwerte(), mit_co2=not nur_temperatur_feuchte)
+
     # ========================================================================
     # Messung steuern und Einstellungen
     # ========================================================================
 
     def starten(self, luftdruck_mbar=0):
         """
-        Startet die Dauermessung (bleibt auch nach Stromausfall aktiv).
+        Startet die Dauermessung.
+
+        SCD30: bleibt auch nach Stromausfall aktiv.
+        SCD4x: muss nach jedem Einschalten neu gestartet werden
+               (der Konstruktor erledigt das mit autostart=True).
 
         Args:
             luftdruck_mbar: Luftdruck fuer die Druckkompensation in mbar (= hPa).
-                            0 schaltet die Kompensation aus, sonst 700-1400.
+                            0 = keine Angabe, sonst SCD30: 700-1400, SCD4x: 700-1200.
         """
         luftdruck_mbar = int(round(luftdruck_mbar))
-        if luftdruck_mbar != 0 and not 700 <= luftdruck_mbar <= 1400:
-            raise ValueError("Luftdruck muss 0 (aus) oder 700-1400 mbar sein")
-        self._schreiben(_CMD_START, luftdruck_mbar)
-        self._luftdruck = luftdruck_mbar
-        if self._start_ms is None:
-            self._start_ms = ticks_ms()
+        if self._scd30:
+            if luftdruck_mbar != 0 and not 700 <= luftdruck_mbar <= 1400:
+                raise ValueError("Luftdruck muss 0 (aus) oder 700-1400 mbar sein")
+            self._schreiben(_SCD30_START, luftdruck_mbar)
+            self._luftdruck = luftdruck_mbar
+            if self._start_ms is None:
+                self._start_ms = ticks_ms()
+        else:
+            if luftdruck_mbar != 0:
+                self.set_luftdruck(luftdruck_mbar)
+            if self._start_ms is None:
+                self._scd4x_start()
 
     def stoppen(self):
         """Stoppt die Dauermessung (spart Strom, Sensor bleibt ansprechbar)."""
-        self._schreiben(_CMD_STOP)
-        self._start_ms = None
+        if self._scd30:
+            self._schreiben(_SCD30_STOP)
+            self._start_ms = None
+        else:
+            self._scd4x_pause()
 
     def set_luftdruck(self, mbar):
         """
@@ -307,58 +480,92 @@ class SCD30:
         Ideal mit einem BME280 oder BMP280 (Luftdruck in hPa = mbar).
         Der Befehl wird nur gesendet, wenn sich der Wert geaendert hat.
         Ein gesetzter Luftdruck hat Vorrang vor set_hoehe().
+        Beim SCD4x laeuft die Messung dabei ohne Unterbrechung weiter;
+        ausschalten (0) geht dort nur mit reset().
 
         Args:
-            mbar: Luftdruck in mbar bzw. hPa (700-1400, 0 = aus)
+            mbar: Luftdruck in mbar bzw. hPa (SCD30: 700-1400, 0 = aus;
+                  SCD4x: 700-1200)
         """
-        if int(round(mbar)) != self._luftdruck:
+        mbar = int(round(mbar))
+        if mbar == self._luftdruck:
+            return
+        if self._scd30:
             self.starten(mbar)
+            return
+        if mbar == 0:
+            return      # SCD4x: kein Befehl zum Ausschalten, siehe reset()
+        if not 700 <= mbar <= 1200:
+            raise ValueError("Luftdruck muss beim {} zwischen 700 und 1200 hPa liegen".format(
+                self.chip.upper()))
+        self._schreiben(_SCD4X_LUFTDRUCK, mbar)
+        self._luftdruck = mbar
 
     def set_intervall(self, sekunden):
         """
         Setzt das Messintervall der Dauermessung.
 
-        Die Einstellung wird im Flash des Sensors gespeichert. Nicht in einer
-        Schleife aufrufen! Fuer kalibrieren() empfiehlt Sensirion 2 s.
+        SCD30: 2-1800 s, wird im Flash des Sensors gespeichert. Nicht in einer
+               Schleife aufrufen! Fuer kalibrieren() empfiehlt Sensirion 2 s.
+        SCD4x: nur 5 s (normal) oder 30 s (stromsparend), nicht gespeichert.
 
         Args:
-            sekunden: Intervall in Sekunden (2-1800)
+            sekunden: Intervall in Sekunden
         """
         sekunden = int(sekunden)
-        if not 2 <= sekunden <= 1800:
-            raise ValueError("Intervall muss zwischen 2 und 1800 s liegen")
-        self._schreiben(_CMD_INTERVALL, sekunden)
-        self._intervall_s = sekunden
+        if self._scd30:
+            if not 2 <= sekunden <= 1800:
+                raise ValueError("Intervall muss zwischen 2 und 1800 s liegen")
+            self._schreiben(_SCD30_INTERVALL, sekunden)
+            self._intervall_s = sekunden
+            return
+        if sekunden not in (5, 30):
+            raise ValueError("Der {} misst nur alle 5 s oder (stromsparend) alle 30 s".format(
+                self.chip.upper()))
+        if sekunden != self._intervall_s:
+            lief = self._scd4x_pause()
+            self._intervall_s = sekunden
+            self._scd4x_weiter(lief)
 
     def lese_intervall(self):
         """
         Returns:
             int: eingestelltes Messintervall in Sekunden
         """
-        self._intervall_s = self._lesen_wort(_CMD_INTERVALL)
+        if self._scd30:
+            self._intervall_s = self._lesen_wort(_SCD30_INTERVALL)
         return self._intervall_s
 
     def set_hoehe(self, meter):
         """
         Setzt die Hoehe ueber dem Meeresspiegel fuer die CO2-Kompensation.
 
-        Wird im Flash des Sensors gespeichert. Ist ein Luftdruck gesetzt
+        Wird im Sensor gespeichert. Ist ein Luftdruck gesetzt
         (starten/set_luftdruck), ignoriert der Sensor die Hoehe.
 
         Args:
-            meter: Hoehe ueber dem Meeresspiegel in m (z. B. 110)
+            meter: Hoehe ueber dem Meeresspiegel in m (z. B. 110),
+                   SCD30: 0-65535, SCD4x: 0-3000
         """
         meter = int(meter)
-        if not 0 <= meter <= 65535:
-            raise ValueError("Hoehe muss zwischen 0 und 65535 m liegen")
-        self._schreiben(_CMD_HOEHE, meter)
+        if self._scd30:
+            if not 0 <= meter <= 65535:
+                raise ValueError("Hoehe muss zwischen 0 und 65535 m liegen")
+            self._schreiben(_SCD30_HOEHE, meter)
+        else:
+            if not 0 <= meter <= 3000:
+                raise ValueError("Hoehe muss beim {} zwischen 0 und 3000 m liegen".format(
+                    self.chip.upper()))
+            self._scd4x_setzen(_SCD4X_HOEHE_SET, _SCD4X_HOEHE_GET, meter)
 
     def lese_hoehe(self):
         """
         Returns:
             int: eingestellte Hoehe ueber dem Meeresspiegel in m
         """
-        return self._lesen_wort(_CMD_HOEHE)
+        if self._scd30:
+            return self._lesen_wort(_SCD30_HOEHE)
+        return self._scd4x_lesen(_SCD4X_HOEHE_GET)
 
     def set_temperatur_offset(self, kelvin):
         """
@@ -366,49 +573,68 @@ class SCD30:
 
         Der Sensor zieht den Offset von seiner Temperatur ab und korrigiert
         damit auch die Luftfeuchte. Nur positive Werte sind moeglich.
-        Wird im Flash des Sensors gespeichert. Bequemer: kalibrieren_temperatur().
+        Wird im Sensor gespeichert. Bequemer: kalibrieren_temperatur().
+        Werkseinstellung: SCD30 0 K, SCD4x 4 K.
 
         Args:
-            kelvin: Offset in K (z. B. 1.5 = Anzeige wird 1.5 Grad kuehler)
+            kelvin: Offset in K (z. B. 1.5 = Anzeige wird 1.5 Grad kuehler),
+                    SCD4x: hoechstens 20 K
         """
         if kelvin < 0:
             raise ValueError("Temperatur-Offset kann nicht negativ sein")
-        wert = int(round(kelvin * 100))
-        if wert > 65535:
-            raise ValueError("Temperatur-Offset zu gross")
-        self._schreiben(_CMD_TEMP_OFFSET, wert)
+        if self._scd30:
+            wert = int(round(kelvin * 100))
+            if wert > 65535:
+                raise ValueError("Temperatur-Offset zu gross")
+            self._schreiben(_SCD30_TEMP_OFFSET, wert)
+        else:
+            if kelvin > 20:
+                raise ValueError("Temperatur-Offset darf beim {} hoechstens 20 K sein".format(
+                    self.chip.upper()))
+            # SCD4x: Offset in Stufen von 175/65535 K (wie die Temperatur selbst)
+            wert = int(round(kelvin * 65535 / 175))
+            self._scd4x_setzen(_SCD4X_TEMP_OFFSET_SET, _SCD4X_TEMP_OFFSET_GET, wert)
 
     def lese_temperatur_offset(self):
         """
         Returns:
             float: eingestellter Temperatur-Offset in K
         """
-        return self._lesen_wort(_CMD_TEMP_OFFSET) / 100
+        if self._scd30:
+            return self._lesen_wort(_SCD30_TEMP_OFFSET) / 100
+        return round(self._scd4x_lesen(_SCD4X_TEMP_OFFSET_GET) * 175 / 65535, 2)
 
     def set_auto_kalibrierung(self, an):
         """
         Schaltet die automatische Selbstkalibrierung (ASC) ein oder aus.
 
-        Die ASC nimmt an, dass der Sensor taeglich mindestens 1 Stunde
-        Frischluft (ca. 420 ppm) sieht. Die erste Kalibrierung dauert
-        mindestens 7 Tage ohne Stromunterbrechung. In Raeumen, die nie
-        richtig gelueftet werden, besser ausschalten und kalibrieren() nutzen.
+        Die ASC nimmt an, dass der Sensor regelmaessig Frischluft (ca. 420 ppm)
+        sieht. SCD30: taeglich mindestens 1 Stunde, erste Kalibrierung nach
+        7 Tagen. SCD4x: mindestens einmal pro Woche, erste Kalibrierung nach
+        ca. 2 Tagen. In Raeumen, die nie richtig gelueftet werden, besser
+        ausschalten und kalibrieren() nutzen.
 
         Args:
-            an: True = ein, False = aus (Werkseinstellung: aus)
+            an: True = ein, False = aus (Werkseinstellung: SCD30 aus, SCD4x an)
         """
-        self._schreiben(_CMD_ASC, 1 if an else 0)
+        wert = 1 if an else 0
+        if self._scd30:
+            self._schreiben(_SCD30_ASC, wert)
+        else:
+            self._scd4x_setzen(_SCD4X_ASC_SET, _SCD4X_ASC_GET, wert)
 
     def lese_auto_kalibrierung(self):
         """
         Returns:
             bool: True wenn die automatische Selbstkalibrierung aktiv ist
         """
-        return self._lesen_wort(_CMD_ASC) == 1
+        if self._scd30:
+            return self._lesen_wort(_SCD30_ASC) == 1
+        return self._scd4x_lesen(_SCD4X_ASC_GET) == 1
 
     def lese_kalibrierwert(self):
         """
-        Liest den zuletzt mit kalibrieren() gesetzten Referenzwert.
+        Liest den zuletzt mit kalibrieren() gesetzten Referenzwert (nur SCD30).
 
         Nach einem Stromausfall liefert der Sensor wieder 400 ppm, die
         Kalibrierung selbst bleibt aber erhalten.
@@ -416,58 +642,104 @@ class SCD30:
         Returns:
             int: Referenzwert in ppm
         """
-        return self._lesen_wort(_CMD_FRC)
+        self._nur(('scd30',), 'lese_kalibrierwert')
+        return self._lesen_wort(_SCD30_FRC)
 
     def firmware_version(self):
         """
         Returns:
-            str: Firmware-Version des Sensors, z. B. '3.66'
+            str: Firmware-Version des SCD30, z. B. '3.66' (nur SCD30)
         """
-        return "{}.{}".format(self._firmware >> 8, self._firmware & 0xFF)
+        self._nur(('scd30',), 'firmware_version')
+        return "{}.{}".format(self._kennung[0] >> 8, self._kennung[0] & 0xFF)
+
+    def seriennummer(self):
+        """
+        Returns:
+            str: Seriennummer des SCD4x als Hexadezimalzahl (nur SCD40/SCD41)
+        """
+        self._nur(('scd40', 'scd41'), 'seriennummer')
+        return "{:04X}{:04X}{:04X}".format(*self._kennung)
+
+    def selbsttest(self):
+        """
+        Fuehrt den eingebauten Selbsttest aus (nur SCD40/SCD41, dauert 10 s).
+
+        Returns:
+            bool: True wenn der Sensor in Ordnung ist
+        """
+        self._nur(('scd40', 'scd41'), 'selbsttest')
+        lief = self._scd4x_pause()
+        try:
+            return self._lesen_wort(_SCD4X_SELBSTTEST, warte_ms=10000) == 0
+        finally:
+            self._scd4x_weiter(lief)
 
     def reset(self):
         """
-        Startet den Sensor neu (wie Aus- und Einschalten) und wartet 2 s.
+        Startet den Sensor neu und laedt die gespeicherten Einstellungen.
 
-        Gespeicherte Einstellungen und die laufende Dauermessung bleiben
-        erhalten, eine Luftdruck-Kompensation muss neu gesetzt werden.
+        Eine gesetzte Luftdruck-Kompensation ist danach aus.
+        SCD30: wie Aus- und Einschalten, wartet 2 s, die Messung laeuft weiter.
+        SCD4x: laedt die Einstellungen aus dem EEPROM neu, eine laufende
+               Messung wird danach wieder gestartet.
         """
-        self._befehl(_CMD_RESET)
-        sleep_ms(_BOOT_MS)
+        if self._scd30:
+            self._befehl(_SCD30_RESET)
+            sleep_ms(_BOOT_MS)
+            self._start_ms = ticks_ms()
+        else:
+            lief = self._scd4x_pause()
+            self._schreiben(_SCD4X_REINIT, warte_ms=30)
+            self._scd4x_weiter(lief)
         self._luftdruck = 0
-        self._start_ms = ticks_ms()
 
     def zeige_einstellungen(self):
         """Gibt alle Einstellungen des Sensors uebersichtlich aus."""
-        print("=== SCD30 Einstellungen ===")
-        print("Firmware:             {}".format(self.firmware_version()))
-        print("Messintervall:        {} s".format(self.lese_intervall()))
-        print("Auto-Kalibrierung:    {}".format("an" if self.lese_auto_kalibrierung() else "aus"))
-        print("Kalibrierwert (FRC):  {} ppm".format(self.lese_kalibrierwert()))
-        print("Temperatur-Offset:    {:.2f} K".format(self.lese_temperatur_offset()))
-        print("Hoehe ueber NN:       {} m".format(self.lese_hoehe()))
-        if self._luftdruck:
-            print("Luftdruck-Komp.:      {} mbar".format(self._luftdruck))
-        else:
-            print("Luftdruck-Komp.:      aus")
+        # Beim SCD4x die Messung nur einmal fuer alle Abfragen unterbrechen
+        lief = False if self._scd30 else self._scd4x_pause()
+        try:
+            print("=== {} Einstellungen ===".format(self.chip.upper()))
+            if self._scd30:
+                print("Firmware:             {}".format(self.firmware_version()))
+                print("Messintervall:        {} s".format(self.lese_intervall()))
+            else:
+                print("Seriennummer:         {}".format(self.seriennummer()))
+                print("Messintervall:        {} s{}".format(
+                    self._intervall_s, " (stromsparend)" if self._intervall_s == 30 else ""))
+            print("Auto-Kalibrierung:    {}".format(
+                "an" if self.lese_auto_kalibrierung() else "aus"))
+            if self._scd30:
+                print("Kalibrierwert (FRC):  {} ppm".format(self.lese_kalibrierwert()))
+            print("Temperatur-Offset:    {:.2f} K".format(self.lese_temperatur_offset()))
+            print("Hoehe ueber NN:       {} m".format(self.lese_hoehe()))
+            if self._luftdruck:
+                print("Luftdruck-Komp.:      {} mbar".format(self._luftdruck))
+            else:
+                print("Luftdruck-Komp.:      aus")
+        finally:
+            if not self._scd30:
+                self._scd4x_weiter(lief)
 
     # ========================================================================
     # Kalibrierung
     # ========================================================================
 
-    def kalibrieren(self, referenz_ppm=420, einlaufzeit_s=120):
+    def kalibrieren(self, referenz_ppm=420, einlaufzeit_s=None):
         """
         Kalibriert den CO2-Wert auf eine bekannte Konzentration (FRC).
 
         Aufbau: Sensor ins Freie oder an ein weit offenes Fenster stellen
         (Aussenluft heute ca. 420-430 ppm) und nicht anhauchen.
-        Sensirion empfiehlt vorher mindestens 2 Minuten Dauermessung mit
-        2 s Intervall. Die Methode wartet deshalb bei Bedarf und zeigt dabei
-        die Messwerte an. Die Kalibrierung bleibt auch nach Stromausfall.
+        Sensirion empfiehlt vorher eine Dauermessung von mindestens
+        2 Minuten (SCD30, 2 s Intervall) bzw. 3 Minuten (SCD4x, 5 s Intervall).
+        Die Methode wartet deshalb bei Bedarf und zeigt dabei die Messwerte
+        an. Die Kalibrierung bleibt auch nach Stromausfall erhalten.
 
         Args:
             referenz_ppm: tatsaechliche CO2-Konzentration in ppm (400-2000)
-            einlaufzeit_s: Mindestlaufzeit vor der Kalibrierung in s (Standard: 120)
+            einlaufzeit_s: Mindestlaufzeit vor der Kalibrierung in s
+                           (Standard: None = SCD30 120 s, SCD4x 180 s)
 
         Returns:
             float: Korrektur in ppm (Referenz minus vorher gemessener Wert)
@@ -475,10 +747,14 @@ class SCD30:
         referenz_ppm = int(referenz_ppm)
         if not 400 <= referenz_ppm <= 2000:
             raise ValueError("Referenzwert muss zwischen 400 und 2000 ppm liegen")
-        if self._intervall_s != 2:
+        if einlaufzeit_s is None:
+            einlaufzeit_s = 120 if self._scd30 else 180
+        if self._scd30 and self._intervall_s != 2:
             print("Hinweis: Sensirion empfiehlt fuer die Kalibrierung 2 s Messintervall.")
+        if not self._scd30 and self._intervall_s != 5:
+            print("Hinweis: Sensirion empfiehlt fuer die Kalibrierung 5 s Messintervall.")
         if self._start_ms is None:
-            self.starten(self._luftdruck)
+            self.starten(self._luftdruck if self._scd30 else 0)
 
         # Einlaufzeit abwarten, damit der Messwert stabil ist
         rest_s = einlaufzeit_s - ticks_diff(ticks_ms(), self._start_ms) // 1000
@@ -494,8 +770,21 @@ class SCD30:
                     letzte_ausgabe = ticks_ms()
 
         vorher = self.messen()[0]
-        self._schreiben(_CMD_FRC, referenz_ppm)
-        korrektur = round(referenz_ppm - vorher, 1)
+        if self._scd30:
+            self._schreiben(_SCD30_FRC, referenz_ppm)
+            korrektur = round(referenz_ppm - vorher, 1)
+        else:
+            # SCD4x: Kalibrierung nur im Leerlauf, der Sensor meldet die Korrektur
+            # als Zahl mit Versatz 0x8000 (0xFFFF = fehlgeschlagen)
+            lief = self._scd4x_pause()
+            try:
+                antwort = self._lesen_wort(_SCD4X_FRC, arg=referenz_ppm, warte_ms=400)
+            finally:
+                self._scd4x_weiter(lief)
+            if antwort == 0xFFFF:
+                raise OSError("{}: Kalibrierung fehlgeschlagen - Sensor vorher mindestens "
+                              "3 Minuten messen lassen".format(self.chip.upper()))
+            korrektur = float(antwort - 0x8000)
         print("Kalibrierung abgeschlossen.")
         print("Gemessen: {:.0f} ppm, Soll: {} ppm, Korrektur: {:+.0f} ppm".format(
             vorher, referenz_ppm, korrektur))
@@ -529,13 +818,13 @@ class SCD30:
         return neu
 
     # ========================================================================
-    # Didaktik: Rohdaten, Pruefsumme und Gleitkommazahlen sichtbar machen
+    # Didaktik: Rohdaten, Pruefsumme und Zahlenformate sichtbar machen
     # ========================================================================
 
     @staticmethod
     def crc8(daten):
         """
-        Berechnet die CRC-8-Pruefsumme nach Sensirion.
+        Berechnet die CRC-8-Pruefsumme nach Sensirion (SCD30 und SCD4x gleich).
 
         Polynom 0x31 (x^8 + x^5 + x^4 + 1), Startwert 0xFF, ohne Spiegelung
         und ohne Abschluss-XOR. Beispiel aus dem Datenblatt:
@@ -628,10 +917,35 @@ class SCD30:
             "-" if vorzeichen else "", anteil, exponent - 127, wert))
         return wert
 
+    @staticmethod
+    def erklaere_umrechnung(roh_temperatur, roh_feuchte):
+        """
+        Rechnet die 16-Bit-Rohwerte des SCD4x in Grad C und % um.
+
+        Der SCD4x teilt seinen Messbereich in 2^16 - 1 = 65535 gleiche
+        Stufen. Beispiel aus dem Datenblatt: 0x6667 -> 25 C, 0x5EB9 -> 37 %.
+
+        Args:
+            roh_temperatur: 16-Bit-Rohwert der Temperatur (0-65535)
+            roh_feuchte: 16-Bit-Rohwert der Feuchte (0-65535)
+
+        Returns:
+            tuple: (temperatur_c, feuchte_prozent)
+        """
+        temperatur = -45 + 175 * roh_temperatur / 65535
+        feuchte = 100 * roh_feuchte / 65535
+        print("  Temperatur: -45 + 175 * {} / 65535 = {:.2f} C".format(
+            roh_temperatur, temperatur))
+        print("              (Messbereich -45 bis 130 C in 65535 Stufen)")
+        print("  Feuchte:    100 * {} / 65535 = {:.2f} %".format(roh_feuchte, feuchte))
+        print("              (Messbereich 0 bis 100 % in 65535 Stufen)")
+        return (temperatur, feuchte)
+
     def lese_rohdaten(self, timeout_ms=None):
         """
-        Wartet auf die naechste Messung und liefert die 18 Bytes, wie sie
-        ueber den I2C-Bus kommen (jeweils 2 Datenbytes + 1 CRC-Byte).
+        Wartet auf die naechste Messung und liefert die Bytes, wie sie ueber
+        den I2C-Bus kommen (jeweils 2 Datenbytes + 1 CRC-Byte).
+        SCD30: 18 Bytes, SCD4x: 9 Bytes.
 
         Die Messwerte werden zusaetzlich ausgewertet und gemerkt.
 
@@ -639,10 +953,10 @@ class SCD30:
             timeout_ms: Maximale Wartezeit in ms (Standard: Intervall + 2 s)
 
         Returns:
-            bytes: 18 Rohbytes
+            bytes: Rohbytes der Messung
         """
         self._warte_auf_daten(timeout_ms)
-        roh = bytes(self._lesen_bytes(_CMD_MESSWERTE, 18))
+        roh = bytes(self._lies_messwerte())
         try:
             self._auswerten(roh)
         except OSError:
@@ -651,50 +965,75 @@ class SCD30:
 
     def erklaere_messung(self, rohdaten=None):
         """
-        Zeigt Schritt fuer Schritt, wie aus 18 Bytes die Messwerte werden:
-        Pruefsummen, 32-Bit-Zahlen und IEEE-754-Gleitkommazahlen.
+        Zeigt Schritt fuer Schritt, wie aus den Rohbytes die Messwerte werden.
+
+        Das Format wird an der Laenge erkannt, so lassen sich auch Beispiele
+        des anderen Sensors entschluesseln:
+        - 18 Bytes (SCD30): Pruefsummen -> 32-Bit-Zahlen -> Gleitkommazahlen
+        - 9 Bytes (SCD4x): Pruefsummen -> 16-Bit-Zahlen -> Umrechnungsformel
 
         Args:
-            rohdaten: 18 Bytes (Standard: None = neue Messung vom Sensor)
+            rohdaten: 18 oder 9 Bytes (Standard: None = neue Messung vom Sensor)
 
         Returns:
             tuple: (co2_ppm, temperatur_c, feuchte_prozent) oder None bei CRC-Fehler
         """
         if rohdaten is None:
             rohdaten = self.lese_rohdaten()
+        anzahl = len(rohdaten)
+        if anzahl not in (9, 18):
+            raise ValueError("Rohdaten muessen 18 Bytes (SCD30) oder 9 Bytes (SCD4x) lang sein")
+        teile = anzahl // 9      # Datenworte pro Messwert: 2 (SCD30) oder 1 (SCD4x)
         namen = ("CO2", "Temperatur", "Feuchte")
 
-        print("=== Schritt 1: Rohdaten vom Sensor (18 Bytes) ===")
+        print("=== Schritt 1: Rohdaten vom Sensor ({} Bytes, {}) ===".format(
+            anzahl, "SCD30" if teile == 2 else "SCD4x"))
         print("Nach je 2 Datenbytes folgt 1 Pruefsummen-Byte (CRC).")
         alles_ok = True
-        for i in range(0, 18, 3):
+        for i in range(0, anzahl, 3):
             crc = self.crc8(rohdaten[i:i + 2])
             ok = crc == rohdaten[i + 2]
             alles_ok = alles_ok and ok
-            teil = "Teil 1" if i % 6 == 0 else "Teil 2"
-            print("  {:<10} {}: {:02X} {:02X} | CRC {:02X}, berechnet {:02X} -> {}".format(
-                namen[i // 6], teil, rohdaten[i], rohdaten[i + 1], rohdaten[i + 2],
+            name = namen[i // (3 * teile)]
+            if teile == 2:
+                name += " Teil {}".format(i // 3 % 2 + 1)
+            print("  {:<17} {:02X} {:02X} | CRC {:02X}, berechnet {:02X} -> {}".format(
+                name, rohdaten[i], rohdaten[i + 1], rohdaten[i + 2],
                 crc, "ok" if ok else "FEHLER"))
         if not alles_ok:
             print("Pruefsumme falsch: Die Daten wurden bei der Uebertragung verfaelscht!")
             return None
 
         print()
-        print("=== Schritt 2: Je 4 Datenbytes ergeben eine 32-Bit-Zahl ===")
-        zahlen = []
-        for k in range(3):
-            j = k * 6
-            bits = int.from_bytes(bytes([rohdaten[j], rohdaten[j + 1],
-                                         rohdaten[j + 3], rohdaten[j + 4]]), 'big')
-            zahlen.append(bits)
-            print("  {:<10} 0x{:08X}".format(namen[k], bits))
+        if teile == 2:
+            print("=== Schritt 2: Je 4 Datenbytes ergeben eine 32-Bit-Zahl ===")
+            zahlen = []
+            for k in range(3):
+                j = k * 6
+                bits = int.from_bytes(bytes([rohdaten[j], rohdaten[j + 1],
+                                             rohdaten[j + 3], rohdaten[j + 4]]), 'big')
+                zahlen.append(bits)
+                print("  {:<10} 0x{:08X}".format(namen[k], bits))
 
-        print()
-        print("=== Schritt 3: 32-Bit-Zahl als Gleitkommazahl (IEEE 754) ===")
-        werte = []
-        for k in range(3):
-            print("{}:".format(namen[k]))
-            werte.append(self.erklaere_float(zahlen[k]))
+            print()
+            print("=== Schritt 3: 32-Bit-Zahl als Gleitkommazahl (IEEE 754) ===")
+            werte = []
+            for k in range(3):
+                print("{}:".format(namen[k]))
+                werte.append(self.erklaere_float(zahlen[k]))
+        else:
+            print("=== Schritt 2: Je 2 Datenbytes ergeben eine 16-Bit-Ganzzahl ===")
+            zahlen = []
+            for k in range(3):
+                wert = (rohdaten[k * 3] << 8) | rohdaten[k * 3 + 1]
+                zahlen.append(wert)
+                print("  {:<10} 0x{:04X} = {}".format(namen[k], wert, wert))
+
+            print()
+            print("=== Schritt 3: Umrechnung laut Datenblatt ===")
+            print("  CO2:        Zahl ist direkt der Wert in ppm -> {} ppm".format(zahlen[0]))
+            temperatur, feuchte = self.erklaere_umrechnung(zahlen[1], zahlen[2])
+            werte = [float(zahlen[0]), temperatur, feuchte]
 
         print()
         print("=== Ergebnis ===")
@@ -888,3 +1227,7 @@ class SCD30:
         dampfdruck_hpa = feuchte / 100 * saettigung_hpa
         # 216.7 = 100 * molare Masse Wasser (18.02 g/mol) / R
         return round(216.7 * dampfdruck_hpa / (temperatur + 273.15), 2)
+
+
+# Bisheriger Klassenname: Programme mit SCD30(i2c) laufen unveraendert weiter
+SCD30 = SCD

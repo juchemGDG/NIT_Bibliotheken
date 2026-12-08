@@ -46,7 +46,7 @@ Konventionen fuer neue Bibliotheken sind in [`.github/copilot-instructions.md`](
 | PID | `PID/nitbw_pid.py` | `PID/beispiel_pid.py`, `PID/beispiel_pid_vergleich.py`, `PID/beispiel_pid_zweipunkt.py`, `PID/beispiel_pid_temperatur.py`, `PID/beispiel_pid_reglerlab.py` | 1.0.0 |
 | Motor | `MOTOR/nitbw_motor.py` | `MOTOR/beispiel_motor.py`, `MOTOR/beispiel_motor_fahrwerk.py`, `MOTOR/beispiel_motor_taster.py` | 1.0.0 |
 | SDKarte | `SDKARTE/nitbw_sdkarte.py` | `SDKARTE/beispiel_sdkarte.py`, `SDKARTE/beispiel_sdkarte_datenlogger.py` | 1.0.0 |
-| SCD30 | `SCD30/nitbw_scd30.py` | `SCD30/beispiel_scd30.py`, `SCD30/beispiel_scd30_ampel.py`, `SCD30/beispiel_scd30_erklaerung.py` | 1.0.0 |
+| SCD30 / SCD40 / SCD41 | `SCD30/nitbw_scd30.py` | `SCD30/beispiel_scd30.py`, `SCD30/beispiel_scd30_ampel.py`, `SCD30/beispiel_scd30_erklaerung.py`, `SCD30/beispiel_scd41_einzelmessung.py` | 1.1.0 |
 
 ## Schnellstart-Muster
 
@@ -157,11 +157,11 @@ print(sensor.read_all())
 ```
 
 ```python
-# Beispiel SCD30 (CO2-Ampel; braucht 50 kHz und langen Timeout wegen Clock-Stretching)
+# Beispiel SCD30 / SCD41 (CO2-Ampel; SCD30 braucht 50 kHz und langen Timeout wegen Clock-Stretching)
 from machine import SoftI2C, Pin
-from nitbw_scd30 import SCD30
+from nitbw_scd30 import SCD
 i2c = SoftI2C(scl=Pin(22), sda=Pin(21), freq=50000, timeout=200000)
-sensor = SCD30(i2c)
+sensor = SCD(i2c, chip='scd30')   # oder 'scd41'
 co2, temperatur, feuchte = sensor.messen()
 print("{:.0f} ppm -> {}".format(co2, sensor.ampel(co2)))
 ```
