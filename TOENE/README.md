@@ -6,7 +6,7 @@ Diese Bibliothek spielt Melodien anhand von Notenlisten mit deutscher Notennotat
 Jeder Eintrag hat das Format `(notenname, daueranteil)` und kann direkt abgespielt werden.
 TOENE eignet sich fuer bekannte Songs, da Noten wie `C4`, `F#4` oder `H4` leicht lesbar sind.
 Fuer Notenlisten aus englischen Quellen laesst sich auf englische Notation umschalten.
-Die Geschwindigkeit wird in BPM eingestellt und kann jederzeit angepasst werden.
+Die Geschwindigkeit wird in Viertelnoten pro Minute (BPM) eingestellt und kann jederzeit angepasst werden.
 
 ## Features
 
@@ -30,8 +30,12 @@ Unterstuetzte Hardware:
 
 Technische Hinweise:
 - Note `P` steht fuer Pause.
-- Dauerwerte sind Notenanteile, z. B. `1/4` fuer Viertelnote.
-- Eine kurze Trennpause zwischen zwei Toenen ist bereits eingebaut.
+- Dauerwerte sind Anteile einer ganzen Note, z. B. `1/4` fuer eine Viertelnote.
+- Bei 60 BPM dauert eine Viertelnote eine Sekunde, bei 120 BPM eine halbe Sekunde.
+- Eine Trennpause von bis zu 10 ms ist in der Dauer jedes Tons enthalten;
+  bei sehr kurzen Toenen betraegt sie hoechstens die halbe Notendauer.
+- Gegenueber der frueheren Berechnung klingen bestehende Notenlisten bei
+  unveraenderter BPM-Einstellung etwa viermal langsamer.
 
 Deutsche und englische Notennamen unterscheiden sich nur bei H und B:
 
@@ -91,7 +95,7 @@ TOENE(pin, geschwindigkeit=60, notation="deutsch")
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
 | `pin` | Pin | - | PWM-Pinobjekt, z. B. `Pin(15)` |
-| `geschwindigkeit` | int | 60 | Tempo in BPM |
+| `geschwindigkeit` | int | 60 | Tempo in Viertelnoten pro Minute (BPM) |
 | `notation` | str | `"deutsch"` | `"deutsch"` (`H4` = 494 Hz, `B4` = 466 Hz) oder `"englisch"` (`B4` = 494 Hz) |
 
 Ohne Angabe von `notation` gilt immer die deutsche Notation, auch bei der

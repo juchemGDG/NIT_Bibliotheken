@@ -2,13 +2,13 @@
 NIT Bibliothek: TOENE - Melodien aus Notenlisten mit deutscher Notation
 Fuer ESP32 mit MicroPython
 
-Version:    2.0.0
+Version:    2.1
 Autor:      Stephan Juchem, Volker Rust / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-03
 
 Spielt einzelne Noten und komplette Lied-Listen im Format (note, dauer).
-Verwendet Notennamen wie C4, F#4, H4 oder P (Pause) mit frei waehlbarer BPM.
+Verwendet Notennamen wie C4, F#4, H4 oder P (Pause) mit BPM fuer Viertelnoten.
 Standard ist die deutsche Notation (H4 = 494 Hz, B4 = A#4 = 466 Hz).
 Mit notation="englisch" gilt B4 = 494 Hz wie in englischen Notenquellen.
 """
@@ -88,30 +88,34 @@ class TOENE:
             self._pwm.duty(0)
 
     def set_geschwindigkeit(self, bpm):
-        """Setzt das Tempo in BPM."""
+        """Setzt das Tempo in Viertelnoten pro Minute."""
         bpm = int(bpm)
         self._geschwindigkeit = bpm if 20 <= bpm <= 300 else 60
 
     def get_geschwindigkeit(self):
-        """Liefert das aktuelle Tempo in BPM."""
+        """Liefert das aktuelle Tempo in Viertelnoten pro Minute."""
         return self._geschwindigkeit
 
     def ton(self, note):
-        """Spielt ein Tupel (notenname, dauer_anteil)."""
+        """Spielt ein Tupel (notenname, Anteil einer ganzen Note)."""
         hoehe, dauer = note
         if hoehe not in self._freq:
             raise ValueError("Unbekannte Note: {} (Notation: {})".format(
                 hoehe, self._notation))
+        dauer_s = float(dauer) * 4.0 * 60.0 / self._geschwindigkeit
+        if dauer_s < 0:
+            raise ValueError("Notendauer darf nicht negativ sein")
 
         self._pwm.freq(self._freq[hoehe])
         if hoehe == "P":
             self._set_duty_off()
+            sleep(dauer_s)
         else:
+            trennpause = min(0.01, dauer_s / 2.0)
             self._set_duty_on()
-
-        sleep(float(dauer) * 60.0 / self._geschwindigkeit)
-        self._set_duty_off()
-        sleep(0.01)
+            sleep(dauer_s - trennpause)
+            self._set_duty_off()
+            sleep(trennpause)
 
     def spiele_lied(self, lied):
         """Spielt eine Liste aus Noten-Tupeln nacheinander ab."""
