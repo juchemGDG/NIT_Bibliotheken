@@ -2,7 +2,7 @@
 NIT Bibliothek: NITON - Noten und Melodien per PWM-Lautsprecher
 Fuer ESP32 mit MicroPython
 
-Version:    2.1.1
+Version:    2.2.0
 Autor:      Volker Rust / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-03
@@ -184,8 +184,16 @@ class NITon:
 		else:
 			self.geschw = 100
 
+	def set_bpm(self, bpm):
+		"""Alias fuer setGeschw."""
+		self.setGeschw(bpm)
+
 	def getGeschw(self):
 		return self.geschw
+
+	def get_bpm(self):
+		"""Liefert das aktuelle Tempo in BPM."""
+		return self.getGeschw()
 
 	def setLPin(self, lautsprecherpin):
 		try:

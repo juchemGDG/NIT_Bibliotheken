@@ -2,7 +2,7 @@
 NIT Bibliothek: TOENE - Melodien aus Notenlisten mit deutscher Notation
 Fuer ESP32 mit MicroPython
 
-Version:    2.1
+Version:    2.2.1
 Autor:      Stephan Juchem, Volker Rust / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-03
@@ -91,6 +91,10 @@ class TOENE:
         """Setzt das Tempo in Viertelnoten pro Minute."""
         bpm = int(bpm)
         self._geschwindigkeit = bpm if 20 <= bpm <= 300 else 60
+
+    def set_bpm(self, bpm):
+        """Alias fuer set_geschwindigkeit."""
+        self.set_geschwindigkeit(bpm)
 
     def get_geschwindigkeit(self):
         """Liefert das aktuelle Tempo in Viertelnoten pro Minute."""

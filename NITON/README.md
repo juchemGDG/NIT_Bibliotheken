@@ -12,7 +12,7 @@ Dadurch eignet sie sich gut fuer Musik, Physik und algorithmisches Denken im Unt
 - Tonwiedergabe ueber PWM (`ton(hoehe, laenge)`)
 - Pausen ueber Tonhoehe `0` oder `pause(ms)`
 - Liedwiedergabe mit Listen (`spiele_lied`)
-- Einstellbares Tempo in BPM (`setGeschw`)
+- Einstellbares Tempo in BPM (`setGeschw`, Alias `set_bpm`)
 - Einstellbares Legato/Stakkato (`setLegato`)
 - Deutsche Notennamen als Konstanten (`c`, `d`, `e`, ...)
 - Notenlaengen als Konstanten (`viertel`, `achtel`, ...)
@@ -91,7 +91,9 @@ NITon(lautsprecherpin, geschwindigkeit=80, legato=95)
 | `spiele_lied(noten_liste)` | - | Spielt eine Liste aus `(hoehe, laenge)` |
 | `pause(laenge_ms)` | - | Wartet die gegebene Zeit in ms |
 | `setGeschw(geschwindigkeit)` | - | Setzt das Tempo in BPM |
+| `set_bpm(bpm)` | - | Kurzname fuer `setGeschw(geschwindigkeit)` |
 | `getGeschw()` | int | Gibt das aktuelle Tempo zurueck |
+| `get_bpm()` | int | Kurzname fuer `getGeschw()` |
 | `setLegato(legato)` | - | Setzt den Legato-Anteil |
 | `getLegato()` | int | Gibt den Legato-Anteil zurueck |
 | `setLPin(lautsprecherpin)` | - | Wechselt den Lautsprecherpin |

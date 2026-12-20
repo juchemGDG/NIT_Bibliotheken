@@ -58,6 +58,14 @@ class TempoTest(unittest.TestCase):
         self.assertEqual(self.phases[-1][1], 0)
         self.assertEqual(self.speaker.get_geschwindigkeit(), 120)
 
+    def test_set_bpm_alias(self):
+        self.speaker.set_bpm(128)
+        self.assertEqual(self.speaker.get_geschwindigkeit(), 128)
+
+    def test_set_bpm_verwendet_geschwindigkeit_gueltigkeitsgrenze(self):
+        self.speaker.set_bpm(301)
+        self.assertEqual(self.speaker.get_geschwindigkeit(), 60)
+
     def test_kurze_note_nicht_durch_trennpause_verlaengern(self):
         self.speaker.tone(("C4", 1 / 1000))
         self.assertAlmostEqual(sum(phase[0] for phase in self.phases), 0.004)

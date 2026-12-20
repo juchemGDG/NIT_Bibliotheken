@@ -15,7 +15,7 @@ Die Geschwindigkeit wird in Viertelnoten pro Minute (BPM) eingestellt und kann j
 - Vollstaendige Frequenz-Tabelle von C1 bis H7
 - Pausen mit `P` als Notenname
 - Liedwiedergabe aus Listen (`spiele_lied`)
-- Tempo-Steuerung per BPM (`set_geschwindigkeit`)
+- Tempo-Steuerung per BPM (`set_geschwindigkeit`, Alias `set_bpm`)
 - Stop-Funktion zum sofortigen Stummschalten (`stop`)
 - Kompatibilitaetsmethoden (`tone`, `noTone`)
 - Kompatibilitaetsklasse `Music` fuer bestehende Altprojekte (alte Notenlisten mit `B` = 494 Hz: `notation="englisch"`)
@@ -109,6 +109,7 @@ Kompatibilitaetsklasse `Music`. Alte Notenlisten mit `B` fuer den Ton H mit
 | `ton(note)` | - | Spielt ein Tupel `(notenname, daueranteil)` |
 | `spiele_lied(lied)` | - | Spielt eine komplette Notenliste |
 | `set_geschwindigkeit(bpm)` | - | Setzt das Tempo in BPM |
+| `set_bpm(bpm)` | - | Kurzname fuer `set_geschwindigkeit(bpm)` |
 | `get_geschwindigkeit()` | int | Gibt das aktuelle BPM zurueck |
 | `stop()` | - | Schaltet den Lautsprecher stumm |
 | `tone(note)` | - | Alias zu `ton` (Kompatibilitaet) |
