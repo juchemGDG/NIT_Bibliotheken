@@ -74,6 +74,23 @@ class TempoTest(unittest.TestCase):
         self.speaker.set_bpm(301)
         self.assertEqual(self.speaker.get_geschwindigkeit(), 60)
 
+    def test_get_bpm_alias(self):
+        self.speaker.set_bpm(128)
+        self.assertEqual(self.speaker.get_bpm(), 128)
+        self.assertEqual(self.speaker.get_bpm(), self.speaker.get_geschwindigkeit())
+
+    def test_konstruktor_prueft_gueltigkeitsgrenze(self):
+        for kwargs in ({"bpm": 500}, {"bpm": 19}, {"geschwindigkeit": 500},
+                       {"geschwindigkeit": 10}):
+            with self.subTest(**kwargs):
+                speaker = toene.TOENE(15, **kwargs)
+                self.assertEqual(speaker.get_bpm(), 60)
+
+    def test_konstruktor_akzeptiert_grenzwerte(self):
+        for bpm in (20, 300):
+            with self.subTest(bpm=bpm):
+                self.assertEqual(toene.TOENE(15, bpm=bpm).get_bpm(), bpm)
+
     def test_kurze_note_nicht_durch_trennpause_verlaengern(self):
         self.speaker.tone(("C4", 1 / 1000))
         self.assertAlmostEqual(sum(phase[0] for phase in self.phases), 0.004)
