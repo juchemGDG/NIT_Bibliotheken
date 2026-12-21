@@ -62,6 +62,14 @@ class TempoTest(unittest.TestCase):
         self.speaker.set_bpm(128)
         self.assertEqual(self.speaker.get_geschwindigkeit(), 128)
 
+    def test_bpm_konstruktoralias(self):
+        speaker = toene.TOENE(15, bpm=120)
+        self.assertEqual(speaker.get_geschwindigkeit(), 120)
+
+    def test_bpm_konstruktoralias_hat_vorrang(self):
+        speaker = toene.TOENE(15, geschwindigkeit=80, bpm=120)
+        self.assertEqual(speaker.get_geschwindigkeit(), 120)
+
     def test_set_bpm_verwendet_geschwindigkeit_gueltigkeitsgrenze(self):
         self.speaker.set_bpm(301)
         self.assertEqual(self.speaker.get_geschwindigkeit(), 60)

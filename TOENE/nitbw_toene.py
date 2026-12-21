@@ -2,7 +2,7 @@
 NIT Bibliothek: TOENE - Melodien aus Notenlisten mit deutscher Notation
 Fuer ESP32 mit MicroPython
 
-Version:    2.2.1
+Version:    2.2.2
 Autor:      Stephan Juchem, Volker Rust / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-03
@@ -61,7 +61,7 @@ class TOENE:
     Schnittstelle: PWM
     """
 
-    def __init__(self, pin, geschwindigkeit=60, notation="deutsch"):
+    def __init__(self, pin, geschwindigkeit=60, notation="deutsch", bpm=None):
         if notation == "deutsch":
             self._freq = _FREQ_DEUTSCH
         elif notation == "englisch":
@@ -73,6 +73,8 @@ class TOENE:
         self._pwm = PWM(pin)
         self._pwm.freq(1)
         self._set_duty_off()
+        if bpm is not None:
+            geschwindigkeit = bpm
         self._geschwindigkeit = int(geschwindigkeit)
 
     def _set_duty_on(self):

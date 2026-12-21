@@ -15,7 +15,7 @@ Die Geschwindigkeit wird in Viertelnoten pro Minute (BPM) eingestellt und kann j
 - Vollstaendige Frequenz-Tabelle von C1 bis H7
 - Pausen mit `P` als Notenname
 - Liedwiedergabe aus Listen (`spiele_lied`)
-- Tempo-Steuerung per BPM (`set_geschwindigkeit`, Alias `set_bpm`)
+- Tempo-Steuerung per BPM (`bpm`-Konstruktoralias, `set_geschwindigkeit`, Alias `set_bpm`)
 - Stop-Funktion zum sofortigen Stummschalten (`stop`)
 - Kompatibilitaetsmethoden (`tone`, `noTone`)
 - Kompatibilitaetsklasse `Music` fuer bestehende Altprojekte (alte Notenlisten mit `B` = 494 Hz: `notation="englisch"`)
@@ -89,7 +89,7 @@ speaker.stop()
 ### Konstruktor
 
 ```python
-TOENE(pin, geschwindigkeit=60, notation="deutsch")
+TOENE(pin, geschwindigkeit=60, notation="deutsch", bpm=None)
 ```
 
 | Parameter | Typ | Standard | Beschreibung |
@@ -97,6 +97,11 @@ TOENE(pin, geschwindigkeit=60, notation="deutsch")
 | `pin` | Pin | - | PWM-Pinobjekt, z. B. `Pin(15)` |
 | `geschwindigkeit` | int | 60 | Tempo in Viertelnoten pro Minute (BPM) |
 | `notation` | str | `"deutsch"` | `"deutsch"` (`H4` = 494 Hz, `B4` = 466 Hz) oder `"englisch"` (`B4` = 494 Hz) |
+| `bpm` | int oder None | `None` | Alias fuer `geschwindigkeit`; hat Vorrang, wenn beide angegeben sind |
+
+Beide Tempo-Schreibweisen sind gueltig, zum Beispiel
+`TOENE(Pin(15), bpm=120)`. Der bestehende Parameter `geschwindigkeit` bleibt
+aus Kompatibilitaetsgruenden erhalten.
 
 Ohne Angabe von `notation` gilt immer die deutsche Notation, auch bei der
 Kompatibilitaetsklasse `Music`. Alte Notenlisten mit `B` fuer den Ton H mit
