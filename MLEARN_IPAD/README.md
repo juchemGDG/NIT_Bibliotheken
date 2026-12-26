@@ -48,9 +48,14 @@ Die Bibliothek selbst braucht keine Hardware. Fuer die Sensorbeispiele:
 | AS7262 VCC / GND | 3V3 / GND |
 | AS7262 SCL | GPIO 22 |
 | AS7262 SDA | GPIO 21 |
-| Taster (nur Sammeln) | GPIO 12 und GND |
+| Taster gegen GND (nur Sammeln, Standard) | GPIO 12 und GND |
+| Taster gegen 3,3 V (nur Sammeln, `taster_active_low=False`) | GPIO 4 und 3V3 |
 | GY-61 VCC / GND | 3V3 / GND |
 | GY-61 XOUT / YOUT / ZOUT | GPIO 34 / GPIO 35 / GPIO 32 |
+
+Fuer den Taster gegen 3,3 V nicht GPIO 12 verwenden: GPIO 12 ist ein
+Strapping-Pin. Liegt er beim Einschalten auf HIGH (Taster gedrueckt), startet
+der ESP32 je nach Modul nicht.
 
 ## Installation
 1. `nitbw_mlearn_ipad.py` auf den ESP32 kopieren.
@@ -103,18 +108,19 @@ print(model.predict_knn([608, 385, 824, 728, 883, 358]))  # 1.0 = Weiss
 | `save_model(filename, model_type='tree')` | `'tree'`, `'forest'`, `'knn'` oder `'netz'` speichern |
 | `load_model(filename)` | Modell laden, gibt den Typ zurueck |
 
-### Datensammler: `DatenSammler(taster_pin, csv_datei='daten.csv', spaltennamen=None, separator=',')`
+### Datensammler: `DatenSammler(taster_pin, csv_datei='daten.csv', spaltennamen=None, separator=',', taster_active_low=True)`
 
 | Parameter | Standard | Beschreibung |
 |---|---|---|
-| `taster_pin` | - | GPIO-Nummer des Tasters (Taster gegen GND) |
+| `taster_pin` | - | GPIO-Nummer des Tasters |
 | `csv_datei` | `'daten.csv'` | Name der CSV-Datei |
 | `spaltennamen` | `None` | Kopfzeile der CSV-Datei, fuer `load_csv` immer angeben |
 | `separator` | `','` | Trennzeichen |
+| `taster_active_low` | `True` | `True`: Taster gegen GND (interner Pull-up), `False`: Taster gegen 3,3 V (interner Pull-down) |
 
 | Methode | Beschreibung |
 |---|---|
-| `sammle(mess_funktion, labels, messungen_pro_label=10)` | Alle Labels nacheinander per Taster aufnehmen |
+| `sammle(mess_funktion, labels, messungen_pro_label=10)` | Alle Labels nacheinander per Taster aufnehmen, gemessen wird nach dem Loslassen |
 | `sammle_einzeln(mess_funktion, label)` | Sofort einmal messen und speichern, ohne Taster |
 | `get_daten()` | Gesammelte Daten als Liste abrufen |
 

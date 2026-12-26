@@ -2,7 +2,7 @@
 NIT Bibliothek: DATENSAMMLER - Interaktives Datensammeln fuer ML
 Fuer ESP32 mit MicroPython
 
-Version:    1.0.0
+Version:    1.1.0
 Autor:      Volker Rust / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-03
@@ -25,12 +25,18 @@ class DatenSammler:
     3) sammle() aufrufen: Das Programm fragt Label fuer Label ab
        und speichert die Messwerte nach Tasterdruck in eine CSV-Datei.
 
-    Der Taster wird intern mit Pullup konfiguriert (ein Pin an GPIO,
-    anderer Pin an GND). Druecken = LOW = Messung wird ausgeloest.
+    Anschluss des Tasters (Parameter taster_active_low):
+    - True (Standard): Taster zwischen GPIO und GND, interner Pull-up.
+      Druecken = LOW.
+    - False: Taster zwischen GPIO und 3,3 V, interner Pull-down.
+      Druecken = HIGH. Dafuer nicht GPIO 12 verwenden (Strapping-Pin),
+      sondern z.B. GPIO 4.
+    In beiden Faellen wird nach dem Loslassen des Tasters gemessen.
     """
 
     def __init__(self, taster_pin, csv_datei='daten.csv',
-                 spaltennamen=None, separator=','):
+                 spaltennamen=None, separator=',',
+                 taster_active_low=True):
         """
         Erstellt einen neuen DatenSammler.
 
@@ -40,8 +46,15 @@ class DatenSammler:
             spaltennamen:  Liste der Spaltennamen (z.B. ['v','b','g','ge','o','r','label'])
                            Falls None, wird kein Header geschrieben.
             separator:     Trennzeichen in der CSV (Standard: Komma)
+            taster_active_low: True:  Taster gegen GND, interner Pull-up (Standard)
+                               False: Taster gegen 3,3 V, interner Pull-down
         """
-        self.taster = Pin(taster_pin, Pin.IN, Pin.PULL_UP)
+        if taster_active_low:
+            self.taster = Pin(taster_pin, Pin.IN, Pin.PULL_UP)
+            self._gedrueckt = 0
+        else:
+            self.taster = Pin(taster_pin, Pin.IN, Pin.PULL_DOWN)
+            self._gedrueckt = 1
         self.csv_datei = csv_datei
         self.spaltennamen = spaltennamen
         self.separator = separator
@@ -54,13 +67,13 @@ class DatenSammler:
 
     def _warte_auf_taster(self):
         """Wartet, bis der Taster gedrueckt und wieder losgelassen wird."""
-        # Warten bis gedrueckt (LOW)
-        while self.taster.value() == 1:
+        # Warten bis gedrueckt
+        while self.taster.value() != self._gedrueckt:
             time.sleep_ms(20)
         # Entprellen
         time.sleep_ms(50)
-        # Warten bis losgelassen (HIGH)
-        while self.taster.value() == 0:
+        # Warten bis losgelassen
+        while self.taster.value() == self._gedrueckt:
             time.sleep_ms(20)
         time.sleep_ms(50)
 

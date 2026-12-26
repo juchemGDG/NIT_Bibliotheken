@@ -7,7 +7,10 @@ Zeigt: Kompletter ML-Test mit 12 Legostein-Farben
        Phase 4: Didaktische Erklaerungen
        Phase 5: Modell speichern und laden
        Phase 6: Live-Erkennung
-Hardware: ESP32 + AS7262 + Taster an GPIO 12 (Pull-Up, andere Seite an GND)
+Hardware: ESP32 + AS7262 + Taster
+          Standard: Taster an GPIO 12, andere Seite an GND (Pull-up)
+          Alternativ: Taster an GPIO 4, andere Seite an 3,3 V (Pull-down),
+          dazu TASTER_PIN = 4 und TASTER_ACTIVE_LOW = False setzen
 
 Benoetigte Dateien in /lib:
     - nitbw_as7262.py
@@ -33,6 +36,9 @@ print("  Alle Imports abgeschlossen")
 # =============================================================
 
 TASTER_PIN = 12
+# True:  Taster gegen GND (interner Pull-up)
+# False: Taster gegen 3,3 V (interner Pull-down), dafuer nicht GPIO 12 nehmen
+TASTER_ACTIVE_LOW = True
 CSV_DATEI = 'farben_lego.csv'
 MODELL_DATEI = 'lego_modell.json'
 MESSUNGEN_PRO_LABEL = 20
@@ -140,7 +146,8 @@ def phase_1():
         taster_pin=TASTER_PIN,
         csv_datei=CSV_DATEI,
         spaltennamen=SPALTENNAMEN,
-        separator=','
+        separator=',',
+        taster_active_low=TASTER_ACTIVE_LOW
     )
 
     sammler.sammle(
@@ -491,7 +498,12 @@ def phase_6():
     }
     predict_fn = predict_fns.get(typ, live_model.predict_forest)
 
-    taster = Pin(TASTER_PIN, Pin.IN, Pin.PULL_UP)
+    if TASTER_ACTIVE_LOW:
+        taster = Pin(TASTER_PIN, Pin.IN, Pin.PULL_UP)
+        gedrueckt = 0
+    else:
+        taster = Pin(TASTER_PIN, Pin.IN, Pin.PULL_DOWN)
+        gedrueckt = 1
 
     print()
     print("Halte nacheinander verschiedene Legosteine")
@@ -504,7 +516,7 @@ def phase_6():
     nr = 0
     try:
         while True:
-            if taster.value() == 0:
+            if taster.value() == gedrueckt:
                 time.sleep(0.2)
                 break
             werte = sensor.messen_roh_liste()

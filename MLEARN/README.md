@@ -72,15 +72,32 @@ Hinweise:
 ## Anschluss
 Fuer die MLEARN-Algorithmen ist kein direkter Hardwareanschluss noetig; die
 Datenquelle ist das Dateisystem des Boards. Fuer den Datensammler wird ein
-Taster benoetigt:
+Taster benoetigt. Er kann auf zwei Arten angeschlossen werden.
+
+Taster gegen GND (Standard, `taster_active_low=True`):
 
 ```text
 Taster           ESP32
-Ein Seite  ----> GPIO 12
+Eine Seite ----> GPIO 12
 Andere     ----> GND
 ```
 
-Der Pin wird intern mit Pullup konfiguriert.
+Der Pin wird intern mit Pull-up konfiguriert, gedrueckt = LOW.
+
+Taster gegen 3,3 V (`taster_active_low=False`):
+
+```text
+Taster           ESP32
+Eine Seite ----> GPIO 4
+Andere     ----> 3V3
+```
+
+Der Pin wird intern mit Pull-down konfiguriert, gedrueckt = HIGH. Fuer diese
+Anschlussart nicht GPIO 12 verwenden: GPIO 12 ist ein Strapping-Pin. Liegt er
+beim Einschalten auf HIGH (Taster gedrueckt), startet der ESP32 je nach Modul
+nicht.
+
+In beiden Faellen wird erst nach dem Loslassen des Tasters gemessen.
 
 Fuer das Vibrationsbeispiel wird der GY-261 ueber I2C angeschlossen:
 
@@ -189,7 +206,16 @@ aus. Abhilfe: `train_netz(lr=0.01)` oder `MLearn(lr_netz=0.01)`. Prioritaet:
 | `gini(labels)` | float | Gini-Index einer Labelgruppe |
 | `print_tree(node_index=0, depth=0, feature_namen=None)` | - | Baumstruktur anzeigen; mit `feature_namen` z. B. `if std_y <= 36.85:` statt `if feature[3] <= 36.85:` |
 
-### Datensammler: `DatenSammler(taster_pin, csv_datei, spaltennamen, separator)`
+### Datensammler: `DatenSammler(taster_pin, csv_datei, spaltennamen, separator, taster_active_low=True)`
+
+Mit `taster_active_low=False` wird ein Taster gegen 3,3 V ausgelesen
+(interner Pull-down, siehe Anschluss):
+
+```python
+sammler = DatenSammler(taster_pin=4, csv_datei='farben.csv',
+                       spaltennamen=SPALTENNAMEN,
+                       taster_active_low=False)  # Taster gegen 3,3 V
+```
 
 | Methode | Rueckgabe | Beschreibung |
 |---|---|---|
@@ -225,7 +251,8 @@ Dateien im Ordner:
 - `test_mlearn_lego.py` -- **Kompletter ML-Workflow mit AS7262**: Daten sammeln (Phase 1),
   Laden und Ueberblick (Phase 2), Training und Bewertung (Phase 3), didaktische
   Erklaerungen (Phase 4), Speichern und Laden (Phase 5), Live-Erkennung (Phase 6).
-  Standard: 12 verschiedene Legostein-Farben (konfigurierbar).
+  Standard: 12 verschiedene Legostein-Farben (konfigurierbar). Die Anschlussart
+  des Tasters wird oben im Programm mit `TASTER_ACTIVE_LOW` eingestellt.
 
 ### Vibrationsueberwachung mit ADXL345
 
