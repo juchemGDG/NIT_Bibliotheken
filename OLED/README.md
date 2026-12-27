@@ -3,7 +3,7 @@
 ## Beschreibung
 Die Bibliothek `nitbw_oled.py` steuert OLED-Displays mit SSD1306 oder SH1106 ueber I2C an. Neben Textausgabe bietet sie eine umfangreiche Grafik-API mit Linien, Rechtecken, Kreisen und Balkendiagrammen. Alle Zeichenoperationen laufen gepuffert und werden mit `show()` in einem Schritt auf dem Display aktualisiert.
 
-Aktueller Stand: Version 1.5.0
+Aktueller Stand: Version 1.6.0
 
 ## Features
 - Unterstuetzung fuer SSD1306 und SH1106 (128x64 und 128x32)
@@ -86,11 +86,14 @@ Wichtige Methoden:
 - `draw_circle(...)` / `fill_circle(...)`
 - `map(value, in_min, in_max, out_min, out_max)`
 - `progress_bar(...)` / `draw_bar(...)`
-- `show_image(data, x=0, y=0, width=None, height=None)` – `data` darf Modulname (str), Modul oder bytes sein
-- `show_svg(datei, x=0, y=0, scale=1.0, color=1, clear=True)` – SVG-Datei vom ESP32 laden und direkt rendern
-- `show_bmp(datei, x=0, y=0, clear=True)` – BMP-Datei vom ESP32 laden (1/24/32-Bit)
+- `draw_image(data, x=0, y=0, width=None, height=None)` – Bild nur in den Puffer zeichnen, danach `show()`
+- `show_image(data, x=0, y=0, width=None, height=None)` – Bild sofort anzeigen, `data` darf Modulname (str), Modul oder bytes sein
+- `show_svg(datei, x=0, y=0, scale=1.0, color=1, clear=True)` – SVG-Datei vom ESP32 laden und sofort anzeigen
+- `show_bmp(datei, x=0, y=0, clear=True)` – BMP-Datei vom ESP32 laden (1/24/32-Bit) und sofort anzeigen
 - `slideshow(bilder, pause=2.0, loop=False, clear=True, x=0, y=0)`
-- `draw_svg(svg, x=0, y=0, scale=1.0, color=1)` – SVG-String direkt zeichnen
+- `draw_svg(svg, x=0, y=0, scale=1.0, color=1)` – SVG-String in den Puffer zeichnen, danach `show()`
+
+**Merkregel:** `draw_...` und `print()` schreiben nur in den Puffer, danach folgt `show()`. `show_...` überträgt das Bild sofort auf das Display.
 
 ## SVG und Bilder anzeigen
 
@@ -103,7 +106,6 @@ PC-Konverter):
 **SVG-Datei** (nur einfache Formen: Linien/Rechtecke/Kreise/Pfade):
 ```python
 oled.show_svg('icon.svg')   # SVG liegt auf dem Board
-oled.show()
 ```
 Unterstuetzt: `line`, `rect`, `circle`, `polyline`, `polygon`, `path` (M/L/H/V/Z).  
 **Nicht** unterstuetzt: Ellipsen, Fuellungen, Transformationen, Text.
@@ -111,7 +113,6 @@ Unterstuetzt: `line`, `rect`, `circle`, `polyline`, `polygon`, `path` (M/L/H/V/Z
 **BMP-Datei** (1-Bit/24-Bit/32-Bit):
 ```python
 oled.show_bmp('foto.bmp')   # BMP liegt auf dem Board
-oled.show()
 ```
 Farbbilder werden automatisch in Schwarz/Weiss umgewandelt (Schwellwert 128).  
 Fuer PNG/JPG: auf dem PC in BMP umwandeln (z.B. mit GIMP/Paint).
@@ -155,7 +156,6 @@ brew install cairo
 Das erzeugte `icon_bitmap.py` auf den ESP32 kopieren und anzeigen:
 ```python
 oled.show_image('icon_bitmap')   # WIDTH/HEIGHT werden automatisch gelesen
-oled.show()
 ```
 
 ### Weg 3: SVG-String direkt zeichnen (für selbst erstellte einfache Formen)

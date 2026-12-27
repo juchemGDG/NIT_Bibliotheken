@@ -2,13 +2,16 @@
 NIT Bibliothek: OLED - Grafiktreiber fuer SSD1306 und SH1106 Displays
 Fuer ESP32 mit MicroPython
 
-Version:    1.5.0
+Version:    1.6.0
 Autor:      Stephan Juchem, Volker Rust / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-03
 
 Umfangreiche Grafikfunktionen inkl. Text, Linien, Kreise, Balkenanzeigen,
-Bitmap-/SVG-Anzeige (show_image, draw_svg).
+Bitmap-/SVG-Anzeige (show_image, draw_image, show_svg, draw_svg).
+
+Merkregel: draw_... und print() schreiben nur in den Puffer (danach show()),
+show_... uebertraegt das Bild sofort auf das Display.
 Treiber und Fontdaten sind direkt im Modul enthalten, ohne externe Abhaengigkeiten.
 """
 
@@ -803,7 +806,7 @@ class OLED:
 
     def show_image(self, data, x=0, y=0, width=None, height=None):
         """
-        Zeigt ein 1-Bit-Bitmap (MONO_VLSB) an der Position (x, y) an.
+        Zeigt ein 1-Bit-Bitmap (MONO_VLSB) an der Position (x, y) sofort an.
 
         Dies ist der robuste Weg, um beliebige Grafiken - auch aus SVG-Dateien -
         darzustellen: Die SVG wird vorab auf dem PC mit dem Hilfsskript
@@ -825,10 +828,32 @@ class OLED:
             width: Bildbreite in Pixeln (Standard: aus Modul bzw. Displaybreite)
             height: Bildhoehe in Pixeln (Standard: aus Modul bzw. Displayhoehe)
 
-        Hinweis: Rufen Sie show() auf, um die Aenderungen anzuzeigen
+        Hinweis: Uebertraegt den ganzen Puffer direkt auf das Display, show() ist
+        nicht noetig. Fuer mehrere Bilder, Bild mit Text oder Spiele draw_image()
+        verwenden und am Ende einmal show() aufrufen.
 
         Beispiel:
             oled.show_image('bild1_bitmap')   # Modulname genuegt
+        """
+        if not self.enabled:
+            return
+
+        self.draw_image(data, x, y, width, height)
+        self.display.show()
+
+    def draw_image(self, data, x=0, y=0, width=None, height=None):
+        """
+        Zeichnet ein 1-Bit-Bitmap nur in den Puffer.
+
+        Gleiche Argumente wie show_image(). Gedacht fuer mehrere Bilder
+        uebereinander, Bild mit Text und Spielfiguren.
+
+        Hinweis: Rufen Sie show() auf, um die Aenderungen anzuzeigen
+
+        Beispiel:
+            oled.clear()
+            oled.draw_image('karte_bitmap')
+            oled.draw_image('figur_bitmap', 20, 8)
             oled.show()
         """
         if not self.enabled:
@@ -883,7 +908,7 @@ class OLED:
             for bild in bilder:
                 if clear:
                     self.display.fill(0)
-                self.show_image(bild, x, y)
+                self.draw_image(bild, x, y)
                 self.display.show()
                 time.sleep(pause)
             if not loop:
@@ -908,11 +933,10 @@ class OLED:
             color: 1 fuer an, 0 fuer aus (Standard: 1)
             clear: True = Puffer vorher loeschen (Standard: True)
 
-        Hinweis: Rufen Sie show() auf, um die Aenderungen anzuzeigen
+        Hinweis: Uebertraegt das Bild direkt auf das Display, show() ist nicht noetig.
 
         Beispiel:
             oled.show_svg('smiley.svg')
-            oled.show()
         """
         if not self.enabled:
             return
@@ -921,6 +945,7 @@ class OLED:
         with open(datei, 'r') as f:
             svg = f.read()
         self.draw_svg(svg, x, y, scale, color)
+        self.display.show()
 
     def show_bmp(self, datei, x=0, y=0, clear=True):
         """
@@ -939,11 +964,10 @@ class OLED:
             x, y: Position der oberen linken Ecke (Standard: 0, 0)
             clear: True = Puffer vorher loeschen (Standard: True)
 
-        Hinweis: Rufen Sie show() auf, um die Aenderungen anzuzeigen
+        Hinweis: Uebertraegt das Bild direkt auf das Display, show() ist nicht noetig.
 
         Beispiel:
             oled.show_bmp('logo.bmp')
-            oled.show()
         """
         if not self.enabled:
             return

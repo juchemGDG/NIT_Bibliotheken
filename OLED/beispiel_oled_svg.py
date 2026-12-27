@@ -28,7 +28,6 @@ oled = OLED(i2c, chip='ssd1306', enabled=True)
 # ---------------------------------------------------------------
 # SVG-Datei 'icon.svg' aufs Board kopieren, dann:
 # oled.show_svg('icon.svg')
-# oled.show()
 
 
 # ---------------------------------------------------------------
@@ -36,7 +35,6 @@ oled = OLED(i2c, chip='ssd1306', enabled=True)
 # ---------------------------------------------------------------
 # BMP-Datei 'foto.bmp' aufs Board kopieren, dann:
 # oled.show_bmp('foto.bmp')
-# oled.show()
 
 
 # ---------------------------------------------------------------
@@ -48,7 +46,6 @@ oled = OLED(i2c, chip='ssd1306', enabled=True)
 #
 # Einzelbild (Modulname genuegt, kein 'from ... import' noetig):
 # oled.show_image('icon_bitmap')
-# oled.show()
 
 
 # ---------------------------------------------------------------
@@ -86,7 +83,6 @@ oled.show()
 # Einzelbild (Modulname genuegt, kein 'from ... import' noetig):
 # oled.clear()
 # oled.show_image('icon_bitmap')
-# oled.show()
 
 
 # ---------------------------------------------------------------

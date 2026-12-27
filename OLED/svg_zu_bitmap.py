@@ -33,8 +33,7 @@ VIER WEGE, DEN KONVERTER ZU NUTZEN
        python3 svg_zu_bitmap.py bild1.svg -W 64 -H 64 --invert
 
 Auf dem ESP32:
-    oled.show_image('bild1_bitmap')   # Modulname genuegt (v1.4.0+)
-    oled.show()
+    oled.show_image('bild1_bitmap')   # Modulname genuegt (v1.4.0+), zeigt sofort an (v1.6.0+)
 """
 
 import io
@@ -110,7 +109,7 @@ def konvertiere(eingabe, breite=128, hoehe=64, ausgabe=None, name="BITMAP",
     print("OK: %s  (%dx%d, %d Bytes)" % (out, breite, hoehe, len(buf)))
     print("Auf dem ESP32:")
     print("    from %s import %s, WIDTH, HEIGHT" % (modul, name))
-    print("    oled.show_image(%s, 0, 0, WIDTH, HEIGHT); oled.show()" % name)
+    print("    oled.show_image(%s, 0, 0, WIDTH, HEIGHT)" % name)
     return out
 
 
