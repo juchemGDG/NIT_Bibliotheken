@@ -3,7 +3,7 @@
 ## Beschreibung
 Die Bibliothek `nitbw_oled.py` steuert OLED-Displays mit SSD1306 oder SH1106 ueber I2C an. Neben Textausgabe bietet sie eine umfangreiche Grafik-API mit Linien, Rechtecken, Kreisen und Balkendiagrammen. Alle Zeichenoperationen laufen gepuffert und werden mit `show()` in einem Schritt auf dem Display aktualisiert.
 
-Aktueller Stand: Version 1.6.0
+Aktueller Stand: Version 1.7.0
 
 ## Features
 - Unterstuetzung fuer SSD1306 und SH1106 (128x64 und 128x32)
@@ -13,6 +13,7 @@ Aktueller Stand: Version 1.6.0
 - Pixel-, Linien-, Rechteck- und Kreisfunktionen
 - Gefuellte Formen (`fill_rect`, `fill_circle`)
 - Hilfsmethoden fuer Datenvisualisierung (`map`, `progress_bar`, `draw_bar`)
+- Boxplot fuer Messreihen (`boxplot`), platzsparend oder mit Median, Quartilen, Minimum und Maximum
 - Bitmap-Anzeige (`show_image`) und vereinfachte SVG-Anzeige (`draw_svg`)
 - PC-Konverter `svg_zu_bitmap.py` zum Umwandeln von SVG in 1-Bit-Bitmaps
 - Optionales Startlogo bei Initialisierung
@@ -86,6 +87,7 @@ Wichtige Methoden:
 - `draw_circle(...)` / `fill_circle(...)`
 - `map(value, in_min, in_max, out_min, out_max)`
 - `progress_bar(...)` / `draw_bar(...)`
+- `boxplot(x, y, b, h, werte, von, bis, details=False, nachkomma=1, color=1)` – Boxplot einer Messreihe in den Puffer zeichnen, danach `show()` (siehe unten)
 - `draw_image(data, x=0, y=0, width=None, height=None)` – Bild nur in den Puffer zeichnen, danach `show()`
 - `show_image(data, x=0, y=0, width=None, height=None)` – Bild sofort anzeigen, `data` darf Modulname (str), Modul oder bytes sein
 - `show_svg(datei, x=0, y=0, scale=1.0, color=1, clear=True)` – SVG-Datei vom ESP32 laden und sofort anzeigen
@@ -94,6 +96,55 @@ Wichtige Methoden:
 - `draw_svg(svg, x=0, y=0, scale=1.0, color=1)` – SVG-String in den Puffer zeichnen, danach `show()`
 
 **Merkregel:** `draw_...` und `print()` schreiben nur in den Puffer, danach folgt `show()`. `show_...` überträgt das Bild sofort auf das Display.
+
+### Boxplot
+
+```python
+kennwerte = oled.boxplot(x, y, b, h, werte, von, bis, details=False, nachkomma=1, color=1)
+```
+
+Ein Boxplot fasst eine Messreihe mit fuenf Kennwerten zusammen:
+
+```text
+Minimum |-----[ Q1 | Median | Q3 ]-----| Maximum
+```
+
+- Die **Box** reicht vom unteren Quartil Q1 bis zum oberen Quartil Q3. In ihr liegt die mittlere Haelfte aller Messwerte.
+- Der **Strich in der Box** ist der Median: Die Haelfte der Werte liegt darunter, die andere Haelfte darueber.
+- Die **Antennen** (Whisker) reichen bis zum kleinsten und groessten Wert.
+- Q1 und Q3 sind die Mediane der unteren und der oberen Haelfte der sortierten Werte (bei ungerader Anzahl ohne den Median selbst).
+
+| Parameter | Typ | Standard | Beschreibung |
+|---|---|---|---|
+| `x`, `y` | `int` | - | Obere linke Ecke des Bereichs |
+| `b`, `h` | `int` | - | Breite und Hoehe des Bereichs in Pixeln |
+| `werte` | `list` | - | Messwerte (mindestens ein Wert) |
+| `von`, `bis` | `float` | - | Skala: Wert am linken und am rechten Rand |
+| `details` | `bool` | `False` | `False`: nur der Boxplot, platzsparend. `True`: zusaetzlich Skala, Median, Quartile, Minimum, Maximum und Anzahl als Text |
+| `nachkomma` | `int` | `1` | Nachkommastellen der Kennwerte bei `details=True` |
+| `color` | `int` | `1` | 1 fuer an, 0 fuer aus |
+
+Rueckgabe: Dictionary mit `'n'`, `'min'`, `'q1'`, `'median'`, `'q3'`, `'max'`.
+
+Hinweise:
+- Alles wird innerhalb des Rechtecks `x, y, b, h` gezeichnet.
+- Bei `details=True` belegen Skala und Kennwerte die unteren 32 Pixel. Der Bereich muss mindestens 40 Pixel hoch sein, am besten die volle Breite von 128 Pixeln nutzen.
+- Werte ausserhalb von `von` bis `bis` werden am Rand der Skala gezeichnet.
+- Mehrere Boxplots mit derselben Skala untereinander eignen sich gut zum Vergleichen von Messreihen.
+
+```python
+messwerte = [21.3, 22.0, 22.4, 23.1, 22.8, 21.9, 24.5]
+
+# Platzsparend: nur der Boxplot
+oled.clear()
+oled.boxplot(0, 20, 128, 20, messwerte, 20, 26)   # Skala von 20 bis 26 °C
+oled.show()
+
+# Mit Kennwerten auf dem ganzen Display
+oled.clear()
+oled.boxplot(0, 0, 128, 64, messwerte, 20, 26, details=True)
+oled.show()
+```
 
 ## SVG und Bilder anzeigen
 
@@ -183,6 +234,7 @@ Dateien im Ordner:
 - `OLED/beispiel_oled.py`
 - `OLED/beispiel_oled_funktionen.py`
 - `OLED/beispiel_oled_svg.py`
+- `OLED/beispiel_oled_boxplot.py`
 
 Snippet 1: Linie und Text kombinieren
 ```python
@@ -246,6 +298,13 @@ adc_wert = 2048
 pixel_x = oled.map(adc_wert, 0, 4095, 0, 127)
 oled.pixel(pixel_x, 32)
 oled.show()
+```
+
+Snippet 9: Boxplot und Kennwerte auch in der Konsole ausgeben
+```python
+kennwerte = oled.boxplot(0, 10, 128, 54, messwerte, 20, 26, details=True)
+oled.show()
+print("Median:", kennwerte['median'], "Q1:", kennwerte['q1'], "Q3:", kennwerte['q3'])
 ```
 
 Praktische Hinweise/Fehlersuche:

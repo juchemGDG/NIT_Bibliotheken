@@ -2,12 +2,13 @@
 NIT Bibliothek: OLED - Grafiktreiber fuer SSD1306 und SH1106 Displays
 Fuer ESP32 mit MicroPython
 
-Version:    1.6.0
+Version:    1.7.0
 Autor:      Stephan Juchem, Volker Rust / nitbw
 Lizenz:     MIT (siehe LICENSE)
 Erstellt:   2026-03
 
 Umfangreiche Grafikfunktionen inkl. Text, Linien, Kreise, Balkenanzeigen,
+Boxplots fuer Messreihen (boxplot),
 Bitmap-/SVG-Anzeige (show_image, draw_image, show_svg, draw_svg).
 
 Merkregel: draw_... und print() schreiben nur in den Puffer (danach show()),
@@ -799,6 +800,154 @@ class OLED:
             # Horizontale Ausrichtung (width >= height)
             fill_width = int((value_percent / 100.0) * width)
             self.display.fill_rect(x, y, fill_width, height, color)
+
+    def boxplot(self, x, y, b, h, werte, von, bis, details=False, nachkomma=1, color=1):
+        """
+        Zeichnet einen waagrechten Boxplot einer Messreihe.
+
+        Ein Boxplot fasst eine Messreihe mit fuenf Kennwerten zusammen:
+
+            Minimum |-----[ Q1 | Median | Q3 ]-----| Maximum
+
+        - Die Box reicht vom unteren Quartil Q1 bis zum oberen Quartil Q3.
+          In ihr liegt die mittlere Haelfte aller Messwerte.
+        - Der Strich in der Box ist der Median: Die Haelfte der Werte liegt
+          darunter, die andere Haelfte darueber.
+        - Die Antennen (Whisker) reichen bis zum kleinsten und groessten Wert.
+
+        Q1 und Q3 sind die Mediane der unteren und der oberen Haelfte der
+        sortierten Werte (bei ungerader Anzahl ohne den Median selbst).
+
+        Args:
+            x: X-Position der oberen linken Ecke
+            y: Y-Position der oberen linken Ecke
+            b: Breite in Pixeln
+            h: Hoehe in Pixeln
+            werte: Liste der Messwerte (mindestens ein Wert)
+            von: Skalenanfang (Wert am linken Rand)
+            bis: Skalenende (Wert am rechten Rand)
+            details: False = nur der Boxplot, platzsparend (Standard)
+                     True = zusaetzlich Skala, Median, Quartile, Minimum,
+                     Maximum und Anzahl als Text (braucht h >= 40, am besten b = 128)
+            nachkomma: Nachkommastellen der Kennwerte bei details=True (Standard: 1)
+            color: 1 fuer an, 0 fuer aus (Standard: 1)
+
+        Returns:
+            Dictionary mit den Kennwerten 'n', 'min', 'q1', 'median', 'q3', 'max'
+
+        Hinweis: Rufen Sie show() auf, um die Aenderungen anzuzeigen.
+        Werte ausserhalb von von..bis werden am Rand der Skala gezeichnet.
+
+        Beispiel:
+            messwerte = [21.3, 22.0, 22.4, 23.1, 22.8, 21.9, 24.5]
+            oled.clear()
+            oled.boxplot(0, 20, 128, 20, messwerte, 20, 26)   # Skala von 20 bis 26 Grad C
+            oled.show()
+        """
+        kennwerte = self._boxplot_kennwerte(werte)
+        if bis <= von:
+            raise ValueError("boxplot: bis muss groesser als von sein")
+        if details and h < 40:
+            raise ValueError("boxplot: details=True braucht mindestens h=40 Pixel")
+        if not self.enabled:
+            return kennwerte
+
+        # Bei details=True stehen unter dem Boxplot 4 Textzeilen mit je 8 Pixeln
+        hoehe_box = h - 32 if details else h
+
+        def pixel_x(wert):
+            """Rechnet einen Messwert in eine X-Position auf der Skala um."""
+            if wert < von:
+                wert = von
+            if wert > bis:
+                wert = bis
+            return x + int((wert - von) * (b - 1) / (bis - von) + 0.5)
+
+        x_min = pixel_x(kennwerte['min'])
+        x_q1 = pixel_x(kennwerte['q1'])
+        x_median = pixel_x(kennwerte['median'])
+        x_q3 = pixel_x(kennwerte['q3'])
+        x_max = pixel_x(kennwerte['max'])
+        y_mitte = y + hoehe_box // 2
+        rand = hoehe_box // 4
+
+        # Antennen (Whisker) mit Endstrichen bei Minimum und Maximum
+        self.display.hline(x_min, y_mitte, x_q1 - x_min, color)
+        self.display.hline(x_q3 + 1, y_mitte, x_max - x_q3, color)
+        self.display.vline(x_min, y + rand, hoehe_box - 2 * rand, color)
+        self.display.vline(x_max, y + rand, hoehe_box - 2 * rand, color)
+
+        # Box von Q1 bis Q3 und Median-Strich
+        self.display.rect(x_q1, y, x_q3 - x_q1 + 1, hoehe_box, color)
+        self.display.vline(x_median, y, hoehe_box, color)
+
+        if details:
+            format_kennwert = '%.' + str(int(nachkomma)) + 'f'
+            spalte_2 = x + b // 2
+            zeile = y + hoehe_box + 1
+
+            # Skala: Anfang links, Ende rechtsbuendig
+            text_von = self._zahl_als_text(von, format_kennwert)
+            text_bis = self._zahl_als_text(bis, format_kennwert)
+            breite_bis = len(text_bis) * (FONT_SANS_WIDTH + 1) - 1
+            self._sans_text(text_von, x, zeile, color)
+            self._sans_text(text_bis, x + b - breite_bis, zeile, color)
+
+            # Kennwerte in zwei Spalten
+            zeilen = (
+                ('Med ' + format_kennwert % kennwerte['median'], 'n ' + str(kennwerte['n'])),
+                ('Q1 ' + format_kennwert % kennwerte['q1'], 'Q3 ' + format_kennwert % kennwerte['q3']),
+                ('Min ' + format_kennwert % kennwerte['min'], 'Max ' + format_kennwert % kennwerte['max']),
+            )
+            for links, rechts in zeilen:
+                zeile += FONT_SANS_HEIGHT + 1
+                self._sans_text(links, x, zeile, color)
+                self._sans_text(rechts, spalte_2, zeile, color)
+
+        return kennwerte
+
+    @staticmethod
+    def _median(sortiert):
+        """Median einer bereits sortierten Liste."""
+        mitte = len(sortiert) // 2
+        if len(sortiert) % 2:
+            return sortiert[mitte]
+        return (sortiert[mitte - 1] + sortiert[mitte]) / 2
+
+    def _boxplot_kennwerte(self, werte):
+        """Berechnet Anzahl, Minimum, Quartile, Median und Maximum."""
+        sortiert = sorted(werte)
+        n = len(sortiert)
+        if n == 0:
+            raise ValueError("boxplot: werte ist leer, mindestens ein Messwert noetig")
+
+        haelfte = n // 2
+        if n == 1:
+            q1 = q3 = sortiert[0]
+        else:
+            q1 = self._median(sortiert[:haelfte])        # untere Haelfte
+            q3 = self._median(sortiert[n - haelfte:])    # obere Haelfte
+
+        return {
+            'n': n,
+            'min': sortiert[0],
+            'q1': q1,
+            'median': self._median(sortiert),
+            'q3': q3,
+            'max': sortiert[-1],
+        }
+
+    @staticmethod
+    def _zahl_als_text(wert, format_kennwert):
+        """Ganze Zahlen ohne Nachkommastellen, sonst mit format_kennwert."""
+        if isinstance(wert, int):
+            return str(wert)
+        return format_kennwert % wert
+
+    def _sans_text(self, text, x, y, color):
+        """Schreibt Text mit der kleinen Sans-Font (5x7) in den Puffer."""
+        self._draw_text_with_font(text, x, y, FONT_SANS, FONT_SANS_WIDTH,
+                                  FONT_SANS_HEIGHT, scale=1, color=color)
 
     # ------------------------------------------------------------------
     # Bilder / SVG

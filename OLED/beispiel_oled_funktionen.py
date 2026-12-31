@@ -226,7 +226,24 @@ time.sleep(3)
 
 
 # ================================================================
-# 13) Endlosschleife: Simulierter Sensor-Monitor
+# 13) boxplot() – Messreihe zusammenfassen
+# ================================================================
+messreihe = [21.3, 22.0, 22.4, 23.1, 22.8, 21.9, 24.5, 20.6, 22.2, 23.6]
+
+oled.clear()
+oled.print("13) boxplot()", 0, 0)
+oled.boxplot(0, 20, 128, 20, messreihe, 20, 26)   # Skala von 20 bis 26 °C
+oled.show()
+time.sleep(3)
+
+oled.clear()
+oled.boxplot(0, 0, 128, 64, messreihe, 20, 26, details=True)   # mit Kennwerten
+oled.show()
+time.sleep(4)
+
+
+# ================================================================
+# 14) Endlosschleife: Simulierter Sensor-Monitor
 # ================================================================
 zaehler = 0
 
